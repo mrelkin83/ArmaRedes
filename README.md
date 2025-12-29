@@ -312,9 +312,17 @@ Este es un proyecto privado. Contactar al equipo para colaboración.
 
 UNLICENSED - Propiedad privada.
 
-## 📞 Contacto
+## 📞 Soporte y Contacto
 
-Para soporte o consultas: [contacto@armaredes.com](mailto:contacto@armaredes.com)
+### Soporte Técnico
+**Ing. Elkin Liñan**
+
+- **Email**: [mr.elkin@hotmail.com](mailto:mr.elkin@hotmail.com)
+- **WhatsApp**: [+57 312 413 2002](https://wa.me/573124132002)
+- **Usuario**: @MrElkin
+- **Sitio Web**: [www.kgbsystem.com](https://www.kgbsystem.com)
+
+Para consultas técnicas, soporte o implementación, contáctenos a través de cualquiera de los medios anteriores.
 
 ---
 

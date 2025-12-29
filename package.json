@@ -1,0 +1,54 @@
+{
+  "name": "arma-redes",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SaaS Multi-Campaña para Movilización Política en Colombia",
+  "scripts": {
+    "dev": "pnpm --filter \"./apps/**\" dev",
+    "dev:backend": "pnpm --filter backend dev",
+    "dev:web": "pnpm --filter web dev",
+    "build": "pnpm --filter \"./apps/**\" build",
+    "build:backend": "pnpm --filter backend build",
+    "build:web": "pnpm --filter web build",
+    "lint": "pnpm --filter \"./apps/**\" lint",
+    "test": "pnpm --filter \"./apps/**\" test",
+    "docker:up": "docker-compose -f infrastructure/docker/docker-compose.yml up -d",
+    "docker:down": "docker-compose -f infrastructure/docker/docker-compose.yml down",
+    "docker:logs": "docker-compose -f infrastructure/docker/docker-compose.yml logs -f",
+    "prisma:generate": "pnpm --filter backend prisma:generate",
+    "prisma:migrate": "pnpm --filter backend prisma:migrate",
+    "prisma:studio": "pnpm --filter backend prisma:studio"
+  },
+  "keywords": [
+    "saas",
+    "political-campaign",
+    "colombia",
+    "nestjs",
+    "nextjs",
+    "multi-tenant"
+  ],
+  "author": {
+    "name": "Ing. Elkin Liñan",
+    "email": "mr.elkin@hotmail.com",
+    "url": "https://www.kgbsystem.com"
+  },
+  "contributors": [
+    {
+      "name": "ArmaRedes Team"
+    }
+  ],
+  "support": {
+    "email": "mr.elkin@hotmail.com",
+    "url": "https://www.kgbsystem.com"
+  },
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=8.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "prettier": "^3.1.0",
+    "typescript": "^5.3.3"
+  }
+}
