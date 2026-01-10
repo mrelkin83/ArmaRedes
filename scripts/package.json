@@ -1,0 +1,20 @@
+{
+  "name": "armaredes-scripts",
+  "version": "1.0.0",
+  "description": "Scripts de utilidad y pruebas para ArmaRedes",
+  "private": true,
+  "dependencies": {
+    "axios": "^1.6.0",
+    "dotenv": "^16.3.1",
+    "@sendgrid/mail": "^7.7.0"
+  },
+  "scripts": {
+    "test:whatsapp": "node test-whatsapp.js",
+    "test:sendgrid": "node test-sendgrid.js",
+    "test:firebase": "node test-firebase.js",
+    "test:twilio": "node test-twilio.js",
+    "test:s3": "node test-s3.js",
+    "test:all": "node test-all-services.js",
+    "verify": "node verify-config.js"
+  }
+}

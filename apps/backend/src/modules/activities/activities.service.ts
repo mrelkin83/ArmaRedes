@@ -1,0 +1,540 @@
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma/prisma.service';
+import { CreateActivityDto, UpdateActivityDto, ApproveActivityDto, ActivityFiltersDto, ApprovalAction } from './dto';
+import { ActivityStatus } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationChannel } from '../notifications/dto/create-notification.dto';
+
+@Injectable()
+export class ActivitiesService {
+  constructor(
+    private prisma: PrismaService,
+    private notificationsService: NotificationsService,
+  ) {}
+
+  /**
+   * Obtener todos los tipos de actividades activos de una campaña
+   */
+  async getActivityTypes(campaignId: string) {
+    return this.prisma.activityType.findMany({
+      where: {
+        isActive: true,
+      },
+      orderBy: [
+        { category: 'asc' },
+        { name: 'asc' },
+      ],
+    });
+  }
+
+  /**
+   * Crear una nueva actividad
+   */
+  async create(userId: string, createActivityDto: CreateActivityDto) {
+    // Verificar que el tipo de actividad existe y está activo
+    const activityType = await this.prisma.activityType.findUnique({
+      where: { id: createActivityDto.activityTypeId },
+    });
+
+    if (!activityType || !activityType.isActive) {
+      throw new NotFoundException('Tipo de actividad no encontrado o inactivo');
+    }
+
+    // Validar evidencia si es requerida
+    if (activityType.requiresEvidence && !createActivityDto.evidence) {
+      throw new BadRequestException('Este tipo de actividad requiere evidencia');
+    }
+
+    // Determinar puntos (usar los del DTO o los del tipo de actividad)
+    const points = createActivityDto.points ?? activityType.points;
+
+    // Determinar estado inicial
+    const initialStatus = activityType.requiresApproval
+      ? ActivityStatus.PENDING
+      : ActivityStatus.APPROVED;
+
+    // Crear la actividad
+    const activity = await this.prisma.activity.create({
+      data: {
+        userId,
+        activityTypeId: createActivityDto.activityTypeId,
+        territoryId: createActivityDto.territoryId,
+        title: createActivityDto.title,
+        description: createActivityDto.description,
+        points,
+        evidence: createActivityDto.evidence,
+        location: createActivityDto.location,
+        metadata: createActivityDto.metadata,
+        status: initialStatus,
+      },
+      include: {
+        activityType: true,
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            role: true,
+          },
+        },
+        territory: true,
+      },
+    });
+
+    // Si no requiere aprobación, otorgar puntos inmediatamente
+    if (!activityType.requiresApproval) {
+      await this.awardPoints(activity.id, userId, points, activityType.name);
+    }
+
+    return activity;
+  }
+
+  /**
+   * Listar actividades con filtros y paginación
+   */
+  async findAll(filters: ActivityFiltersDto) {
+    const { page = 1, limit = 20, search, status, activityTypeId, userId, territoryId, dateFrom, dateTo } = filters;
+
+    const skip = (page - 1) * limit;
+
+    // Construir condiciones where
+    const where: any = {};
+
+    if (status) {
+      where.status = status;
+    }
+
+    if (activityTypeId) {
+      where.activityTypeId = activityTypeId;
+    }
+
+    if (userId) {
+      where.userId = userId;
+    }
+
+    if (territoryId) {
+      where.territoryId = territoryId;
+    }
+
+    if (dateFrom || dateTo) {
+      where.completedAt = {};
+      if (dateFrom) {
+        where.completedAt.gte = new Date(dateFrom);
+      }
+      if (dateTo) {
+        where.completedAt.lte = new Date(dateTo);
+      }
+    }
+
+    if (search) {
+      where.OR = [
+        { title: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    // Ejecutar consulta con paginación
+    const [activities, total] = await Promise.all([
+      this.prisma.activity.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { completedAt: 'desc' },
+        include: {
+          activityType: true,
+          user: {
+            select: {
+              id: true,
+              fullName: true,
+              email: true,
+              role: true,
+            },
+          },
+          territory: true,
+          approver: {
+            select: {
+              id: true,
+              fullName: true,
+            },
+          },
+        },
+      }),
+      this.prisma.activity.count({ where }),
+    ]);
+
+    return {
+      data: activities,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /**
+   * Obtener una actividad por ID
+   */
+  async findOne(id: string) {
+    const activity = await this.prisma.activity.findUnique({
+      where: { id },
+      include: {
+        activityType: true,
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            role: true,
+            points: true,
+            currentRank: true,
+          },
+        },
+        territory: true,
+        approver: {
+          select: {
+            id: true,
+            fullName: true,
+            role: true,
+          },
+        },
+        pointsTransaction: true,
+      },
+    });
+
+    if (!activity) {
+      throw new NotFoundException('Actividad no encontrada');
+    }
+
+    return activity;
+  }
+
+  /**
+   * Actualizar una actividad (solo si está pendiente)
+   */
+  async update(id: string, userId: string, updateActivityDto: UpdateActivityDto) {
+    const activity = await this.prisma.activity.findUnique({
+      where: { id },
+    });
+
+    if (!activity) {
+      throw new NotFoundException('Actividad no encontrada');
+    }
+
+    // Solo el creador puede editar y solo si está pendiente
+    if (activity.userId !== userId) {
+      throw new ForbiddenException('No tienes permiso para editar esta actividad');
+    }
+
+    if (activity.status !== ActivityStatus.PENDING) {
+      throw new BadRequestException('Solo se pueden editar actividades pendientes');
+    }
+
+    return this.prisma.activity.update({
+      where: { id },
+      data: updateActivityDto,
+      include: {
+        activityType: true,
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            role: true,
+          },
+        },
+        territory: true,
+      },
+    });
+  }
+
+  /**
+   * Eliminar una actividad (soft delete)
+   */
+  async remove(id: string, userId: string) {
+    const activity = await this.prisma.activity.findUnique({
+      where: { id },
+    });
+
+    if (!activity) {
+      throw new NotFoundException('Actividad no encontrada');
+    }
+
+    // Solo el creador puede eliminar y solo si está pendiente o rechazada
+    if (activity.userId !== userId) {
+      throw new ForbiddenException('No tienes permiso para eliminar esta actividad');
+    }
+
+    if (activity.status === ActivityStatus.APPROVED) {
+      throw new BadRequestException('No se pueden eliminar actividades aprobadas');
+    }
+
+    return this.prisma.activity.delete({
+      where: { id },
+    });
+  }
+
+  /**
+   * Aprobar o rechazar una actividad
+   */
+  async approveOrReject(id: string, approverId: string, campaignId: string, approveActivityDto: ApproveActivityDto) {
+    const activity = await this.prisma.activity.findUnique({
+      where: { id },
+      include: {
+        user: true,
+        activityType: true,
+      },
+    });
+
+    if (!activity) {
+      throw new NotFoundException('Actividad no encontrada');
+    }
+
+    if (activity.status !== ActivityStatus.PENDING && activity.status !== ActivityStatus.IN_REVIEW) {
+      throw new BadRequestException('Esta actividad ya fue procesada');
+    }
+
+    // TODO: Validar que el aprobador tiene permisos jerárquicos sobre el usuario
+    // Esto requiere el HierarchyService que implementaremos después
+
+    const { action, rejectionReason } = approveActivityDto;
+
+    if (action === ApprovalAction.APPROVE) {
+      // Aprobar y otorgar puntos
+      const updatedActivity = await this.prisma.activity.update({
+        where: { id },
+        data: {
+          status: ActivityStatus.APPROVED,
+          approvedBy: approverId,
+          approvedAt: new Date(),
+        },
+        include: {
+          activityType: true,
+          user: {
+            select: {
+              id: true,
+              fullName: true,
+              email: true,
+              role: true,
+            },
+          },
+          territory: true,
+          approver: {
+            select: {
+              id: true,
+              fullName: true,
+            },
+          },
+        },
+      });
+
+      // Otorgar puntos
+      await this.awardPoints(
+        activity.id,
+        activity.userId,
+        activity.points,
+        activity.activityType.name,
+      );
+
+      // Crear notificación de actividad aprobada
+      await this.notificationsService.create(campaignId, {
+        userId: activity.userId,
+        type: 'ACTIVITY_APPROVED' as any,
+        title: 'Actividad Aprobada',
+        message: `Tu actividad "${activity.title}" ha sido aprobada y has ganado ${activity.points} puntos.`,
+        channels: [NotificationChannel.IN_APP],
+        actionUrl: `/actividades/${activity.id}`,
+        data: {
+          activityId: activity.id,
+          points: activity.points,
+          activityType: activity.activityType.name,
+        },
+      });
+
+      return updatedActivity;
+    } else {
+      // Rechazar
+      if (!rejectionReason) {
+        throw new BadRequestException('Debe proporcionar una razón de rechazo');
+      }
+
+      const rejectedActivity = await this.prisma.activity.update({
+        where: { id },
+        data: {
+          status: ActivityStatus.REJECTED,
+          approvedBy: approverId,
+          approvedAt: new Date(),
+          rejectionReason,
+        },
+        include: {
+          activityType: true,
+          user: {
+            select: {
+              id: true,
+              fullName: true,
+              email: true,
+              role: true,
+            },
+          },
+          territory: true,
+          approver: {
+            select: {
+              id: true,
+              fullName: true,
+            },
+          },
+        },
+      });
+
+      // Crear notificación de actividad rechazada
+      await this.notificationsService.create(campaignId, {
+        userId: activity.userId,
+        type: 'ACTIVITY_REJECTED' as any,
+        title: 'Actividad Rechazada',
+        message: `Tu actividad "${activity.title}" ha sido rechazada. Razón: ${rejectionReason}`,
+        channels: [NotificationChannel.IN_APP],
+        actionUrl: `/actividades/${activity.id}`,
+        data: {
+          activityId: activity.id,
+          rejectionReason,
+          activityType: activity.activityType.name,
+        },
+      });
+
+      return rejectedActivity;
+    }
+  }
+
+  /**
+   * Obtener estadísticas de actividades
+   */
+  async getStats(userId?: string, territoryId?: string) {
+    const where: any = {};
+    if (userId) where.userId = userId;
+    if (territoryId) where.territoryId = territoryId;
+
+    const [total, pending, approved, rejected, totalPoints] = await Promise.all([
+      this.prisma.activity.count({ where }),
+      this.prisma.activity.count({
+        where: { ...where, status: ActivityStatus.PENDING },
+      }),
+      this.prisma.activity.count({
+        where: { ...where, status: ActivityStatus.APPROVED },
+      }),
+      this.prisma.activity.count({
+        where: { ...where, status: ActivityStatus.REJECTED },
+      }),
+      this.prisma.activity.aggregate({
+        where: { ...where, status: ActivityStatus.APPROVED },
+        _sum: { points: true },
+      }),
+    ]);
+
+    // Actividades por tipo
+    const byType = await this.prisma.activity.groupBy({
+      by: ['activityTypeId'],
+      where: { ...where, status: ActivityStatus.APPROVED },
+      _count: true,
+      _sum: { points: true },
+    });
+
+    // Obtener nombres de tipos de actividad
+    const activityTypes = await this.prisma.activityType.findMany({
+      where: {
+        id: { in: byType.map((t) => t.activityTypeId) },
+      },
+      select: { id: true, name: true, icon: true, color: true },
+    });
+
+    const byTypeWithDetails = byType.map((item) => {
+      const type = activityTypes.find((t) => t.id === item.activityTypeId);
+      return {
+        activityType: type,
+        count: item._count,
+        totalPoints: item._sum.points || 0,
+      };
+    });
+
+    return {
+      total,
+      pending,
+      approved,
+      rejected,
+      totalPoints: totalPoints._sum.points || 0,
+      byType: byTypeWithDetails,
+    };
+  }
+
+  /**
+   * Obtener actividades pendientes de aprobación
+   */
+  async getPendingApprovals(approverId: string, limit: number = 20) {
+    // TODO: Filtrar solo actividades de subordinados del aprobador
+    // Requiere HierarchyService
+
+    return this.prisma.activity.findMany({
+      where: {
+        status: ActivityStatus.PENDING,
+      },
+      take: limit,
+      orderBy: { createdAt: 'asc' },
+      include: {
+        activityType: true,
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            role: true,
+          },
+        },
+        territory: true,
+      },
+    });
+  }
+
+  /**
+   * Otorgar puntos por actividad (método privado)
+   */
+  private async awardPoints(activityId: string, userId: string, points: number, reason: string) {
+    // Obtener balance actual del usuario
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { points: true, totalActivities: true },
+    });
+
+    const newBalance = (user?.points || 0) + points;
+    const newTotalActivities = (user?.totalActivities || 0) + 1;
+
+    // Crear transacción de puntos y actualizar usuario en una transacción
+    await this.prisma.$transaction([
+      // Crear registro de transacción
+      this.prisma.pointsTransaction.create({
+        data: {
+          userId,
+          activityId,
+          amount: points,
+          balance: newBalance,
+          type: 'ACTIVITY_APPROVED',
+          description: `Actividad completada: ${reason}`,
+        },
+      }),
+      // Actualizar puntos y estadísticas del usuario
+      this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          points: newBalance,
+          totalActivities: newTotalActivities,
+          lastActivityAt: new Date(),
+        },
+      }),
+    ]);
+
+    // TODO: Verificar si el usuario subió de rango
+    // TODO: Verificar si ganó nuevas insignias
+    // Estas funcionalidades las implementaremos en GamificationService
+
+    return { points, newBalance };
+  }
+}

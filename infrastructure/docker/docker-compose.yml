@@ -1,0 +1,109 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: armaredes-postgres
+    environment:
+      POSTGRES_USER: armaredes
+      POSTGRES_PASSWORD: armaredes_dev_2024
+      POSTGRES_DB: armaredes
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-scripts:/docker-entrypoint-initdb.d
+    networks:
+      - armaredes-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U armaredes"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: armaredes-redis
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - armaredes-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Backend API
+  backend:
+    build:
+      context: ../../apps/backend
+      dockerfile: Dockerfile
+      target: runner
+    container_name: armaredes-backend
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://armaredes:armaredes_dev_2024@postgres:5432/armaredes?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: dev_jwt_secret_change_in_production_123456
+      JWT_REFRESH_SECRET: dev_refresh_secret_change_in_production_123456
+      JWT_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 7d
+      PORT: 3000
+      API_PREFIX: api
+      CORS_ORIGIN: http://localhost:3001
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - armaredes-network
+    volumes:
+      - ../../apps/backend:/app
+      - /app/node_modules
+      - /app/dist
+    command: npm run dev
+
+  # Frontend (Next.js)
+  frontend:
+    build:
+      context: ../../apps/web
+      dockerfile: Dockerfile
+      target: runner
+    container_name: armaredes-frontend
+    ports:
+      - "3001:3000"
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://localhost:3000/api
+      NEXT_PUBLIC_APP_NAME: ArmaRedes
+      NEXT_PUBLIC_APP_URL: http://localhost:3001
+    depends_on:
+      - backend
+    networks:
+      - armaredes-network
+    volumes:
+      - ../../apps/web:/app
+      - /app/node_modules
+      - /app/.next
+    command: npm run dev
+
+networks:
+  armaredes-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local

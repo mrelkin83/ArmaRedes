@@ -1,0 +1,68 @@
+{
+  "name": "ArmaRedes - Organización Política",
+  "short_name": "ArmaRedes",
+  "description": "Plataforma de organización territorial y coordinación política con soporte offline",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
+  "shortcuts": [
+    {
+      "name": "Check-in Testigo",
+      "short_name": "Check-in",
+      "description": "Registrar entrada al puesto de votación",
+      "url": "/electoral/testigos/check-in",
+      "icons": [
+        {
+          "src": "/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Reportar Resultados",
+      "short_name": "Resultados",
+      "description": "Reportar resultados electorales",
+      "url": "/electoral/resultados/reportar",
+      "icons": [
+        {
+          "src": "/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Eventos",
+      "short_name": "Eventos",
+      "description": "Ver calendario de eventos",
+      "url": "/eventos",
+      "icons": [
+        {
+          "src": "/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "prefer_related_applications": false
+}

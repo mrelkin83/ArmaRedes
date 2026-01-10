@@ -1,0 +1,967 @@
+// ArmaRedes - Multi-Tenant Prisma Schema
+// Schema principal que define tanto el schema 'public' (SaaS) como el template 'campaign'
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// SCHEMA PUBLIC - SaaS Platform
+// ============================================================================
+
+enum Plan {
+  FREE
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+// Organizations (Multi-organization support)
+model Organization {
+  id           String     @id @default(cuid())
+  name         String
+  slug         String     @unique
+  logo         String?
+  primaryColor String     @default("#1e40af")
+  plan         Plan       @default(FREE)
+  maxUsers     Int        @default(100)
+  isActive     Boolean    @default(true)
+  campaigns    Campaign[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@map("organizations")
+}
+
+// Campaigns - Each campaign gets its own schema
+model Campaign {
+  id             String         @id @default(cuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  schemaName     String         @unique // e.g., "campaign_clxxx"
+  startDate      DateTime
+  endDate        DateTime
+  status         CampaignStatus @default(DRAFT)
+  branding       Json? // { logo, colors, domain }
+  settings       Json? // Campaign-specific settings
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([organizationId])
+  @@index([status])
+  @@map("campaigns")
+}
+
+// SuperAdmin users (manage the SaaS platform)
+model SuperAdminUser {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String // bcrypt hashed
+  name      String
+  role      String   @default("SUPER_ADMIN")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("super_admin_users")
+}
+
+// Billing and usage tracking
+model BillingUsage {
+  id          String    @id @default(cuid())
+  campaignId  String
+  month       String // YYYY-MM format
+  activeUsers Int       @default(0)
+  amount      Decimal   @db.Decimal(10, 2)
+  paid        Boolean   @default(false)
+  paidAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([campaignId, month])
+  @@index([month])
+  @@map("billing_usage")
+}
+
+// ============================================================================
+// CAMPAIGN SCHEMA TEMPLATE - Replicated for each campaign
+// Note: These models will exist in each campaign's schema
+// ============================================================================
+
+// Enums for campaign schemas
+enum Role {
+  CAMPAIGN_ADMIN
+  COMANDO_CENTRAL
+  LIDER_NODO
+  COORDINADOR
+  ACTIVISTA
+  TESTIGO_ELECTORAL
+  AUDITOR
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum TerritoryType {
+  DEPARTAMENTO
+  MUNICIPIO
+  COMUNA
+  BARRIO
+}
+
+enum ActivityCategory {
+  RECLUTAMIENTO
+  CAPACITACION
+  MOVILIZACION
+  COMUNICACION
+  EVENTO
+  OTRO
+}
+
+enum ActivityStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  IN_REVIEW
+}
+
+enum PointsTransactionType {
+  ACTIVITY_COMPLETED
+  ACTIVITY_APPROVED
+  RECRUIT_BONUS
+  RANK_BONUS
+  MANUAL_ADJUSTMENT
+  PENALTY
+  REWARD_CLAIM
+  REWARD_CLAIMED
+  REWARD_REFUND
+}
+
+enum RewardType {
+  BADGE
+  PRIZE
+  RECOGNITION
+}
+
+enum ClaimStatus {
+  PENDING
+  APPROVED
+  DELIVERED
+  REJECTED
+}
+
+enum WitnessStatus {
+  ASSIGNED
+  CONFIRMED
+  IN_POST
+  COMPLETED
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+// Users in campaign
+model User {
+  id             String  @id @default(cuid())
+  email          String  @unique
+  phone          String  @unique
+  password       String // bcrypt hashed
+  fullName       String
+  documentType   String // CC, TI, CE, etc.
+  documentNumber String  @unique
+  role           Role
+  recruitedBy    String? // parent in hierarchy
+  recruiter      User?   @relation("Recruiter", fields: [recruitedBy], references: [id])
+  recruited      User[]  @relation("Recruiter")
+  hierarchyLevel Int     @default(0)
+
+  // Gamification fields
+  points        Int     @default(0)
+  currentRankId String?
+  currentRank   Rank?   @relation(fields: [currentRankId], references: [id])
+
+  // Activity statistics
+  totalActivities Int       @default(0)
+  currentStreak   Int       @default(0) // Consecutive days with activity
+  longestStreak   Int       @default(0)
+  lastActivityAt  DateTime?
+
+  status       UserStatus @default(ACTIVE)
+  metadata     Json? // custom fields
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  lastActiveAt DateTime?
+
+  territories        UserTerritory[]
+  activities         Activity[]
+  approvedActivities Activity[]             @relation("ActivityApprover")
+  pointsTransactions PointsTransaction[]
+  badges             UserBadge[]
+  rewardClaims       RewardClaim[]
+  gamification       Gamification?
+  ancestorClosures   UserHierarchyClosure[] @relation("Ancestor")
+  descendantClosures UserHierarchyClosure[] @relation("Descendant")
+  witnesses          ElectoralWitness[]
+  permissions        UserPermission[]
+
+  // Invitaciones genealógicas
+  invitationsSent      Invitation[] @relation("Inviter")
+  invitationsAccepted  Invitation[] @relation("AcceptedInvitation")
+
+  @@index([recruitedBy])
+  @@index([role])
+  @@index([status])
+  @@index([email])
+  @@index([phone])
+  @@index([currentRankId])
+  @@index([points])
+  @@map("users")
+}
+
+// ============================================================================
+// PERMISSIONS SYSTEM - Granular permissions management
+// ============================================================================
+
+enum PermissionCategory {
+  USERS
+  TERRITORIES
+  ACTIVITIES
+  GAMIFICATION
+  ELECTORAL
+  REPORTS
+  CAMPAIGN
+  COMMUNICATIONS
+}
+
+// Define all available permissions in the system
+model Permission {
+  id          String             @id @default(cuid())
+  code        String             @unique // e.g., "users.create"
+  category    PermissionCategory
+  name        String             // e.g., "Crear Usuarios"
+  description String?
+  isActive    Boolean            @default(true)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  rolePermissions RolePermission[]
+  userPermissions UserPermission[]
+
+  @@index([category])
+  @@index([isActive])
+  @@map("permissions")
+}
+
+// Default permissions for each role
+model RolePermission {
+  id           String     @id @default(cuid())
+  role         Role
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  granted      Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([role, permissionId])
+  @@index([role])
+  @@map("role_permissions")
+}
+
+// User-specific permission overrides
+model UserPermission {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  granted      Boolean    // true = grant, false = deny
+  grantedBy    String?    // User who granted this permission
+  reason       String?    // Reason for permission change
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([userId, permissionId])
+  @@index([userId])
+  @@map("user_permissions")
+}
+
+// Audit log for permission changes
+model PermissionAuditLog {
+  id           String   @id @default(cuid())
+  userId       String   // User whose permission changed
+  permissionId String
+  action       String   // GRANTED, DENIED, REMOVED
+  previousValue Boolean?
+  newValue      Boolean?
+  changedBy    String   // User who made the change
+  reason       String?
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("permission_audit_logs")
+}
+
+// Closure table for efficient hierarchy queries
+model UserHierarchyClosure {
+  ancestorId   String
+  descendantId String
+  depth        Int
+
+  ancestor   User @relation("Ancestor", fields: [ancestorId], references: [id], onDelete: Cascade)
+  descendant User @relation("Descendant", fields: [descendantId], references: [id], onDelete: Cascade)
+
+  @@id([ancestorId, descendantId])
+  @@index([descendantId])
+  @@index([depth])
+  @@map("user_hierarchy_closure")
+}
+
+// 🔴 CONTRATO TÉCNICO: Invitaciones genealógicamente ligadas
+// Canal principal de crecimiento: WhatsApp
+enum InvitationChannel {
+  WHATSAPP
+  SMS
+  EMAIL
+  LINK
+  QR
+}
+
+enum InvitationStatus {
+  PENDING     // Creada, no usada
+  ACCEPTED    // Usuario se registró
+  EXPIRED     // Pasó el tiempo límite
+  REVOKED     // Cancelada manualmente
+}
+
+// Invitaciones con tracking genealógico inmutable
+model Invitation {
+  id         String            @id @default(cuid())
+  inviterId  String            // Padre genealógico (inmutable)
+  inviter    User              @relation("Inviter", fields: [inviterId], references: [id], onDelete: Restrict)
+  channel    InvitationChannel
+  uniqueLink String            @unique // URL única: /join/{token}
+  qrCode     String?           // Data URI del QR
+  message    String?           // Mensaje personalizado
+  status     InvitationStatus  @default(PENDING)
+
+  // Usuario que aceptó (establece relación genealógica)
+  acceptedByUserId String?
+  acceptedBy       User?   @relation("AcceptedInvitation", fields: [acceptedByUserId], references: [id])
+  acceptedAt       DateTime?
+
+  // Metadata
+  expiresAt DateTime? // Invitación temporal
+  metadata  Json?     // tracking adicional
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([inviterId])
+  @@index([status])
+  @@index([uniqueLink])
+  @@index([createdAt])
+  @@map("invitations")
+}
+
+// Territories (Colombia's administrative divisions)
+model Territory {
+  id       String        @id @default(cuid())
+  type     TerritoryType
+  name     String
+  code     String        @unique // DANE code
+  parentId String?
+  parent   Territory?    @relation("TerritoryTree", fields: [parentId], references: [id])
+  children Territory[]   @relation("TerritoryTree")
+  polygon  Json? // GeoJSON from Mapbox
+  metadata Json? // population, etc.
+
+  users          UserTerritory[]
+  activities     Activity[]
+  electoralPosts ElectoralPost[]
+  Event          Event[]
+
+  @@index([type])
+  @@index([parentId])
+  @@index([code])
+  @@map("territories")
+}
+
+// User-Territory assignment (many-to-many)
+model UserTerritory {
+  userId      String
+  territoryId String
+  assignedAt  DateTime @default(now())
+  assignedBy  String
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  territory Territory @relation(fields: [territoryId], references: [id])
+
+  @@id([userId, territoryId])
+  @@map("user_territories")
+}
+
+// Configurable activity types
+model ActivityType {
+  id               String           @id @default(cuid())
+  code             String           @unique // DOOR_KNOCK, PHONE_CALL, etc.
+  name             String
+  description      String?
+  category         ActivityCategory
+  points           Int // Base points awarded
+  requiresEvidence Boolean          @default(false)
+  requiresApproval Boolean          @default(true)
+  isActive         Boolean          @default(true)
+  icon             String? // Icon name or emoji
+  color            String? // Hex color
+  config           Json? // Custom fields config
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  activities Activity[]
+
+  @@index([isActive])
+  @@index([category])
+  @@map("activity_types")
+}
+
+// Activities registered by users
+model Activity {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  activityTypeId String
+  activityType   ActivityType @relation(fields: [activityTypeId], references: [id])
+
+  territoryId String?
+  territory   Territory? @relation(fields: [territoryId], references: [id])
+
+  status ActivityStatus @default(PENDING)
+
+  title       String
+  description String?
+  points      Int // Points awarded (can differ from base)
+
+  // Evidence and location
+  evidence Json? // URLs to photos/videos
+  location Json? // { lat, lng, address }
+
+  // Approval flow
+  approvedBy      String?
+  approver        User?     @relation("ActivityApprover", fields: [approvedBy], references: [id])
+  approvedAt      DateTime?
+  rejectionReason String?
+
+  // Metadata
+  metadata Json?
+
+  completedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  pointsTransaction PointsTransaction?
+
+  @@index([userId, status])
+  @@index([activityTypeId])
+  @@index([userId, completedAt])
+  @@index([territoryId])
+  @@index([status, createdAt])
+  @@map("activities")
+}
+
+// Points transactions (detailed history)
+model PointsTransaction {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  amount  Int // Positive = earned, Negative = spent/deducted
+  balance Int // Balance after transaction
+
+  type        PointsTransactionType
+  description String
+
+  // Optional relations
+  activityId String?   @unique
+  activity   Activity? @relation(fields: [activityId], references: [id])
+
+  metadata Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([type])
+  @@map("points_transactions")
+}
+
+// Rank system
+model Rank {
+  id        String  @id @default(cuid())
+  code      String  @unique // NOVATO, ACTIVISTA, etc.
+  name      String
+  minPoints Int
+  maxPoints Int? // null = unlimited
+  color     String
+  icon      String?
+  order     Int     @unique // For ordering ranks
+
+  benefits Json? // Benefits description
+  isActive Boolean @default(true)
+
+  users User[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([order])
+  @@index([isActive])
+  @@map("ranks")
+}
+
+// Badge definitions
+model Badge {
+  id          String  @id @default(cuid())
+  code        String  @unique // RECRUITER_GOLD, DOOR_KNOCKER_100, etc.
+  name        String
+  description String
+  icon        String? // URL or emoji
+  color       String?
+
+  requirement Json // { type: 'RECRUITS', count: 50 }
+
+  category String? // NETWORK, ACTIVITY, ELECTORAL, CONSISTENCY, SPECIAL
+  isActive Boolean @default(true)
+
+  userBadges UserBadge[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([category])
+  @@map("badges")
+}
+
+// User badges (many-to-many)
+model UserBadge {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  badgeId String
+  badge   Badge  @relation(fields: [badgeId], references: [id])
+
+  earnedAt DateTime @default(now())
+  metadata Json? // Additional context when earned
+
+  @@unique([userId, badgeId])
+  @@index([userId, earnedAt])
+  @@map("user_badges")
+}
+
+// Gamification data per user (legacy - keeping for backwards compatibility)
+model Gamification {
+  userId       String    @id
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  points       Int       @default(0)
+  rank         String    @default("NOVATO")
+  badges       Json      @default("[]") // array of badge IDs
+  achievements Json      @default("[]") // array of achievements
+  lastRewardAt DateTime?
+
+  history PointHistory[]
+
+  @@map("gamification")
+}
+
+// Point transaction history
+model PointHistory {
+  id           String       @id @default(cuid())
+  userId       String
+  gamification Gamification @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  points       Int
+  reason       String
+  activityId   String?
+  metadata     Json?
+  createdAt    DateTime     @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("point_history")
+}
+
+// Rewards catalog
+model Reward {
+  id          String     @id @default(cuid())
+  name        String
+  description String
+  type        RewardType
+  pointsCost  Int?
+  inventory   Int? // null = unlimited
+  image       String?
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+
+  claims RewardClaim[]
+
+  @@map("rewards")
+}
+
+// Reward claims by users
+model RewardClaim {
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rewardId    String
+  reward      Reward      @relation(fields: [rewardId], references: [id])
+  status      ClaimStatus @default(PENDING)
+  claimedAt   DateTime    @default(now())
+  deliveredAt DateTime?
+
+  // Delivery information
+  deliveryAddress String?
+  notes           String?
+  metadata        Json?
+
+  // Admin fields
+  adminNotes      String?
+  rejectionReason String?
+
+  @@index([userId])
+  @@index([status])
+  @@map("reward_claims")
+}
+
+// Electoral posts (voting locations)
+model ElectoralPost {
+  id          String    @id @default(cuid())
+  name        String // "Mesa 001", "Puesto Escuela XX"
+  address     String
+  territoryId String
+  territory   Territory @relation(fields: [territoryId], references: [id])
+  geoLocation Json // { lat, lng }
+  capacity    Int?
+  metadata    Json? // contact info, etc.
+
+  witnesses ElectoralWitness[]
+  incidents Incident[]
+
+  @@index([territoryId])
+  @@map("electoral_posts")
+}
+
+// Electoral witnesses assigned to posts
+model ElectoralWitness {
+  id                 String        @id @default(cuid())
+  userId             String
+  user               User          @relation(fields: [userId], references: [id])
+  postId             String
+  post               ElectoralPost @relation(fields: [postId], references: [id])
+  checklistCompleted Json          @default("[]") // array of completed items
+  arrivedAt          DateTime?
+  leftAt             DateTime?
+  status             WitnessStatus
+  notes              String?
+
+  checkIns WitnessCheckIn[]
+
+  @@unique([userId, postId])
+  @@index([postId])
+  @@index([status])
+  @@map("electoral_witnesses")
+}
+
+// Incidents reported during elections
+model Incident {
+  id          String           @id @default(cuid())
+  postId      String
+  post        ElectoralPost    @relation(fields: [postId], references: [id])
+  reportedBy  String // userId
+  severity    IncidentSeverity
+  type        String // categorization
+  description String
+  evidence    Json? // photos, videos
+  status      IncidentStatus   @default(OPEN)
+  resolvedBy  String?
+  resolvedAt  DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@index([postId])
+  @@index([status])
+  @@index([severity])
+  @@index([createdAt])
+  @@map("incidents")
+}
+
+// Immutable audit logs
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String
+  action     String // CREATE_USER, APPROVE_ACTIVITY, etc.
+  resource   String // users, activities, etc.
+  resourceId String?
+  changes    Json? // before/after snapshot
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([resource])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ============================================================================
+// EVENTS MODULE
+// ============================================================================
+
+enum EventType {
+  MITIN
+  REUNION
+  CAPACITACION
+  PUERTA_A_PUERTA
+  RECORRIDO
+  ENCUENTRO_COMUNITARIO
+  CONFERENCIA_PRENSA
+  OTRO
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum RsvpStatus {
+  GOING
+  MAYBE
+  NOT_GOING
+}
+
+enum ReminderType {
+  EMAIL
+  SMS
+  IN_APP
+  PUSH
+}
+
+enum ReminderTiming {
+  ONE_HOUR_BEFORE
+  THREE_HOURS_BEFORE
+  ONE_DAY_BEFORE
+  THREE_DAYS_BEFORE
+  ONE_WEEK_BEFORE
+  CUSTOM
+}
+
+model Event {
+  id          String      @id @default(cuid())
+  title       String
+  description String?
+  type        EventType
+  status      EventStatus @default(DRAFT)
+
+  startDate DateTime
+  endDate   DateTime
+
+  location    String?
+  geoLocation Json? // { lat, lng, address }
+
+  territoryId String?
+  territory   Territory? @relation(fields: [territoryId], references: [id])
+
+  createdBy    String
+  maxAttendees Int?
+
+  image    String?
+  metadata Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  rsvps     EventRsvp[]
+  reminders EventReminder[]
+
+  @@index([type])
+  @@index([status])
+  @@index([startDate])
+  @@index([territoryId])
+  @@index([createdBy])
+  @@map("events")
+}
+
+model EventRsvp {
+  id        String     @id @default(cuid())
+  eventId   String
+  event     Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId    String
+  status    RsvpStatus
+  notes     String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([eventId, userId])
+  @@index([userId])
+  @@index([status])
+  @@map("event_rsvps")
+}
+
+model EventReminder {
+  id            String         @id @default(cuid())
+  eventId       String
+  event         Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId        String
+  type          ReminderType
+  timing        ReminderTiming
+  minutesBefore Int? // For CUSTOM timing
+  reminderTime  DateTime
+  sent          Boolean        @default(false)
+  sentAt        DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([eventId])
+  @@index([userId])
+  @@index([reminderTime, sent])
+  @@map("event_reminders")
+}
+
+// ============================================================================
+// ELECTORAL MODULE - EXTENDED
+// ============================================================================
+
+model WitnessCheckIn {
+  id              String           @id @default(cuid())
+  witnessId       String
+  witness         ElectoralWitness @relation(fields: [witnessId], references: [id], onDelete: Cascade)
+  electoralPostId String
+
+  checkInAt  DateTime
+  checkOutAt DateTime?
+
+  latitude  Float?
+  longitude Float?
+
+  notes         String?
+  checkOutNotes String?
+
+  metadata         Json?
+  checkOutMetadata Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([witnessId])
+  @@index([electoralPostId])
+  @@index([checkInAt])
+  @@map("witness_checkins")
+}
+
+model ElectoralResult {
+  id              String @id @default(cuid())
+  electoralPostId String
+  reportedBy      String // userId
+
+  totalVotes      Int
+  blankVotes      Int
+  nullVotes       Int
+  unmarkedBallots Int
+
+  results   Json // Array of { candidate, votes, party }
+  e14Photos Json? // Array of photo URLs
+
+  observations String?
+  metadata     Json?
+
+  reportedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@index([electoralPostId])
+  @@index([reportedBy])
+  @@index([reportedAt])
+  @@map("electoral_results")
+}
+
+// ============================================================================
+// MESSAGING MODULE
+// ============================================================================
+
+enum DevicePlatform {
+  IOS
+  ANDROID
+  WEB
+}
+
+model UserDevice {
+  id          String         @id @default(cuid())
+  userId      String
+  deviceToken String         @unique
+  platform    DevicePlatform
+  deviceInfo  Json? // { model, osVersion, appVersion }
+  isActive    Boolean        @default(true)
+  lastUsedAt  DateTime       @default(now())
+  createdAt   DateTime       @default(now())
+
+  @@index([userId])
+  @@index([deviceToken])
+  @@index([isActive])
+  @@map("user_devices")
+}
+
+model NotificationPreference {
+  id     String @id @default(cuid())
+  userId String @unique
+
+  // Channel preferences
+  email    Boolean @default(true)
+  sms      Boolean @default(false)
+  whatsapp Boolean @default(false)
+  push     Boolean @default(true)
+
+  // Notification type preferences
+  events       Boolean @default(true)
+  activities   Boolean @default(true)
+  gamification Boolean @default(true)
+  system       Boolean @default(true)
+
+  // Quiet hours
+  quietHoursStart String? // HH:mm format
+  quietHoursEnd   String? // HH:mm format
+
+  metadata  Json?
+  updatedAt DateTime @updatedAt
+
+  @@map("notification_preferences")
+}
