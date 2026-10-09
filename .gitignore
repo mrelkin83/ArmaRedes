@@ -41,7 +41,10 @@ Thumbs.db
 *~
 
 # Prisma
-apps/backend/prisma/migrations/
+# Las migraciones SÍ deben versionarse: son el historial que `prisma migrate
+# deploy` aplica en cada entorno. Ignorarlas hacía que ningún despliegue
+# pudiera reproducir el esquema.
+apps/backend/prisma/migrations/*.tmp
 
 # Docker
 *.env.docker
