@@ -1,17 +1,12 @@
 import { IsString, IsDate, IsOptional, IsInt, IsEnum, IsArray, IsBoolean } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+import { EventType } from '@prisma/client';
 
-export enum EventType {
-  RALLY = 'RALLY',
-  MEETING = 'MEETING',
-  TRAINING = 'TRAINING',
-  DOOR_TO_DOOR = 'DOOR_TO_DOOR',
-  PHONE_BANK = 'PHONE_BANK',
-  FUNDRAISER = 'FUNDRAISER',
-  VOLUNTEER = 'VOLUNTEER',
-  OTHER = 'OTHER',
-}
+// El tipo de evento se toma del enum real de la base de datos
+// (MITIN, REUNION, ...). La enumeración local usaba valores en inglés que no
+// existen en PostgreSQL, así que toda creación de evento fallaba con 400.
+export { EventType };
 
 export class CreateEventDto {
   @ApiProperty({ description: 'Título del evento' })

@@ -27,6 +27,7 @@ import { CurrentUser } from '@/common/decorators/current-user.decorator';
 import { CurrentTenant } from '@/common/decorators/current-tenant.decorator';
 import { ROLES } from '@/shared/constants/permissions';
 import { UserStatus } from '@prisma/client';
+import { OptionalIntPipe } from '@/common/pipes/optional-int.pipe';
 
 @ApiTags('users')
 @Controller({ path: 'campaigns/:campaignId/users', version: '1' })
@@ -90,7 +91,7 @@ export class UsersController {
   getSubordinates(
     @Param('campaignId') campaignId: string,
     @Param('id') id: string,
-    @Query('maxDepth') maxDepth?: number,
+    @Query('maxDepth', new OptionalIntPipe({ min: 1, max: 20 })) maxDepth?: number,
   ) {
     return this.usersService.getSubordinates(campaignId, id, maxDepth);
   }
@@ -102,7 +103,7 @@ export class UsersController {
   getHierarchyTree(
     @Param('campaignId') campaignId: string,
     @Param('id') id: string,
-    @Query('maxDepth') maxDepth?: number,
+    @Query('maxDepth', new OptionalIntPipe({ min: 1, max: 20 })) maxDepth?: number,
   ) {
     return this.usersService.getHierarchyTree(campaignId, id, maxDepth || 5);
   }

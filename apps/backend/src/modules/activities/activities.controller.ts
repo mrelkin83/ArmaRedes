@@ -13,6 +13,7 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { ActivitiesService } from './activities.service';
 import { CreateActivityDto, UpdateActivityDto, ApproveActivityDto, ActivityFiltersDto } from './dto';
+import { OptionalIntPipe } from '@/common/pipes/optional-int.pipe';
 // import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 // import { RolesGuard } from '../auth/guards/roles.guard';
 // import { Roles } from '../auth/decorators/roles.decorator';
@@ -63,7 +64,7 @@ export class ActivitiesController {
   @ApiOperation({ summary: 'Obtener actividades pendientes de aprobación' })
   @ApiResponse({ status: 200, description: 'Actividades pendientes' })
   // @Roles(Role.COORDINADOR, Role.LIDER_NODO, Role.COMANDO_CENTRAL, Role.CAMPAIGN_ADMIN)
-  getPendingApprovals(@Request() req: any, @Query('limit') limit?: number) {
+  getPendingApprovals(@Request() req: any, @Query('limit', new OptionalIntPipe({ min: 1, max: 200 })) limit?: number) {
     const approverId = req.user?.userId || 'test-user-id';
     return this.activitiesService.getPendingApprovals(approverId, limit);
   }

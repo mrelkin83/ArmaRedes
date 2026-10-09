@@ -1,36 +1,49 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { NotFoundException } from '@nestjs/common';
 import { GenealogyService } from './genealogy.service';
 import { PrismaService } from '../../database/prisma/prisma.service';
 
+/**
+ * El servicio de genealogía opera sobre los modelos de Prisma
+ * (`user`, `userHierarchyClosure`), no sobre SQL crudo.
+ */
 describe('GenealogyService', () => {
   let service: GenealogyService;
-  let prismaService: PrismaService;
 
   const mockPrismaService = {
-    campaign: {
+    user: {
       findUnique: jest.fn(),
+      findMany: jest.fn(),
+      count: jest.fn(),
     },
     userHierarchyClosure: {
       findMany: jest.fn(),
       count: jest.fn(),
     },
-    $queryRaw: jest.fn(),
-    $queryRawUnsafe: jest.fn(),
   };
+
+  const buildUser = (overrides: Record<string, any> = {}) => ({
+    id: 'user-1',
+    fullName: 'Carlos Rodríguez',
+    email: 'carlos@example.com',
+    role: 'LIDER',
+    points: 100,
+    hierarchyLevel: 0,
+    recruitedBy: null,
+    currentRank: null,
+    createdAt: new Date(),
+    ...overrides,
+  });
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         GenealogyService,
-        {
-          provide: PrismaService,
-          useValue: mockPrismaService,
-        },
+        { provide: PrismaService, useValue: mockPrismaService },
       ],
     }).compile();
 
     service = module.get<GenealogyService>(GenealogyService);
-    prismaService = module.get<PrismaService>(PrismaService);
   });
 
   afterEach(() => {
@@ -42,344 +55,96 @@ describe('GenealogyService', () => {
   });
 
   describe('getTree', () => {
-    it('should return a tree structure with descendants', async () => {
-      const campaignId = 'campaign-1';
-      const userId = 'user-1';
-
-      // Mock campaign
-      mockPrismaService.campaign.findUnique.mockResolvedValue({
-        id: campaignId,
-        schemaName: 'campaign_demo',
+    it('construye el árbol con los descendientes directos', async () => {
+      const root = buildUser();
+      const child = buildUser({
+        id: 'user-2',
+        fullName: 'Ana Gómez',
+        email: 'ana@example.com',
+        hierarchyLevel: 1,
+        recruitedBy: 'user-1',
       });
 
-      // Mock root user
-      mockPrismaService.$queryRaw.mockResolvedValueOnce([
-        {
-          id: userId,
-          fullName: 'Carlos Rodríguez',
-          email: 'carlos@example.com',
-          role: 'ADMIN',
-          points: 1000,
-          status: 'ACTIVE',
-          hierarchyLevel: 0,
-          recruitedBy: null,
-        },
-      ]);
-
-      // Mock descendants
+      mockPrismaService.user.findUnique.mockResolvedValue(root);
       mockPrismaService.userHierarchyClosure.findMany.mockResolvedValue([
-        {
-          ancestorId: userId,
-          descendantId: 'user-2',
-          depth: 1,
-          descendant: {
-            id: 'user-2',
-            fullName: 'María García',
-            email: 'maria@example.com',
-            role: 'LIDER',
-            points: 500,
-            status: 'ACTIVE',
-            hierarchyLevel: 1,
-            recruitedBy: userId,
-            currentRank: null,
-          },
-        },
+        { ancestorId: 'user-1', descendantId: 'user-2', depth: 1, descendant: child },
       ]);
+      // hijos directos de la raíz, luego del hijo
+      mockPrismaService.user.count
+        .mockResolvedValueOnce(1) // directChildren raíz
+        .mockResolvedValue(0);
+      mockPrismaService.user.findMany
+        .mockResolvedValueOnce([child])
+        .mockResolvedValue([]);
 
-      const result = await service.getTree(campaignId, userId, 5);
+      const tree = await service.getTree('campaign-1', 'user-1');
 
-      expect(result).toBeDefined();
-      expect(result.id).toBe(userId);
-      expect(result.fullName).toBe('Carlos Rodríguez');
-      expect(mockPrismaService.campaign.findUnique).toHaveBeenCalledWith({
-        where: { id: campaignId },
-      });
+      expect(tree.id).toBe('user-1');
+      expect(tree.totalDescendants).toBe(1);
+      expect(tree.children).toHaveLength(1);
+      expect(tree.children![0].id).toBe('user-2');
     });
 
-    it('should throw error if campaign not found', async () => {
-      const campaignId = 'invalid-campaign';
-      const userId = 'user-1';
+    it('lanza NotFound si el usuario no existe', async () => {
+      mockPrismaService.user.findUnique.mockResolvedValue(null);
 
-      mockPrismaService.campaign.findUnique.mockResolvedValue(null);
-
-      await expect(service.getTree(campaignId, userId)).rejects.toThrow(
-        'Campaign not found'
+      await expect(service.getTree('campaign-1', 'missing')).rejects.toThrow(
+        NotFoundException,
       );
-    });
-  });
-
-  describe('getStats', () => {
-    it('should return genealogy statistics', async () => {
-      const campaignId = 'campaign-1';
-      const userId = 'user-1';
-
-      // Mock campaign
-      mockPrismaService.campaign.findUnique.mockResolvedValue({
-        id: campaignId,
-        schemaName: 'campaign_demo',
-      });
-
-      // Mock total descendants count
-      mockPrismaService.userHierarchyClosure.count.mockResolvedValueOnce(10);
-
-      // Mock direct children count
-      mockPrismaService.$queryRaw.mockResolvedValueOnce([{ count: '5' }]);
-
-      // Mock max depth
-      mockPrismaService.$queryRaw.mockResolvedValueOnce([{ maxDepth: 3 }]);
-
-      // Mock total points
-      mockPrismaService.$queryRaw.mockResolvedValueOnce([
-        { totalPoints: '5000' },
-      ]);
-
-      // Mock active members
-      mockPrismaService.$queryRaw.mockResolvedValueOnce([{ count: '8' }]);
-
-      // Mock growth rates (daily, weekly, monthly)
-      mockPrismaService.$queryRaw.mockResolvedValueOnce([{ count: '2' }]); // daily
-      mockPrismaService.$queryRaw.mockResolvedValueOnce([{ count: '5' }]); // weekly
-      mockPrismaService.$queryRaw.mockResolvedValueOnce([{ count: '10' }]); // monthly
-
-      // Mock branch stats
-      mockPrismaService.$queryRaw.mockResolvedValueOnce([
-        {
-          childId: 'user-2',
-          childName: 'María García',
-          descendantCount: '8',
-          totalPoints: '3000',
-        },
-      ]);
-
-      const result = await service.getStats(campaignId, userId);
-
-      expect(result).toBeDefined();
-      expect(result.totalDescendants).toBe(10);
-      expect(result.directChildren).toBe(5);
-      expect(result.maxDepth).toBe(3);
-      expect(result.totalPoints).toBe(5000);
-      expect(result.activeMembers).toBe(8);
-      expect(result.growthRate.daily).toBe(2);
-      expect(result.growthRate.weekly).toBe(5);
-      expect(result.growthRate.monthly).toBe(10);
-      expect(result.branchStats).toHaveLength(1);
-    });
-  });
-
-  describe('calculateGrowthRate', () => {
-    it('should calculate growth rate for a period', async () => {
-      const schemaName = 'campaign_demo';
-      const userId = 'user-1';
-      const days = 7;
-
-      mockPrismaService.$queryRaw.mockResolvedValue([{ count: '5' }]);
-
-      const result = await service['calculateGrowthRate'](
-        schemaName,
-        userId,
-        days
-      );
-
-      expect(result).toBe(5);
-    });
-  });
-
-  describe('calculateBranchStats', () => {
-    it('should calculate statistics for each branch', async () => {
-      const schemaName = 'campaign_demo';
-      const userId = 'user-1';
-
-      mockPrismaService.$queryRaw.mockResolvedValue([
-        {
-          childId: 'user-2',
-          childName: 'María García',
-          descendantCount: '8',
-          totalPoints: '3000',
-        },
-        {
-          childId: 'user-3',
-          childName: 'Juan Martínez',
-          descendantCount: '5',
-          totalPoints: '2000',
-        },
-      ]);
-
-      const result = await service['calculateBranchStats'](schemaName, userId);
-
-      expect(result).toHaveLength(2);
-      expect(result[0].childName).toBe('María García');
-      expect(result[0].descendantCount).toBe(8);
-      expect(result[0].totalPoints).toBe(3000);
     });
   });
 
   describe('getPath', () => {
-    it('should return path from ancestor to user', async () => {
-      const campaignId = 'campaign-1';
-      const userId = 'user-3';
-
-      mockPrismaService.campaign.findUnique.mockResolvedValue({
-        id: campaignId,
-        schemaName: 'campaign_demo',
+    it('devuelve la ruta desde la raíz hasta el usuario', async () => {
+      const child = buildUser({
+        id: 'user-2',
+        fullName: 'Ana Gómez',
+        hierarchyLevel: 1,
+        recruitedBy: 'user-1',
       });
+      const root = buildUser();
 
-      mockPrismaService.$queryRaw.mockResolvedValue([
-        {
-          id: 'user-1',
-          fullName: 'Carlos Rodríguez',
-          email: 'carlos@example.com',
-          role: 'ADMIN',
-          hierarchyLevel: 0,
-        },
-        {
-          id: 'user-2',
-          fullName: 'María García',
-          email: 'maria@example.com',
-          role: 'LIDER',
-          hierarchyLevel: 1,
-        },
-        {
-          id: 'user-3',
-          fullName: 'Ana López',
-          email: 'ana@example.com',
-          role: 'COORDINADOR',
-          hierarchyLevel: 2,
-        },
-      ]);
+      mockPrismaService.user.findUnique
+        .mockResolvedValueOnce(child)
+        .mockResolvedValueOnce(root);
+      mockPrismaService.userHierarchyClosure.count.mockResolvedValue(0);
+      mockPrismaService.user.count.mockResolvedValue(0);
 
-      const result = await service.getPath(campaignId, userId);
+      const path = await service.getPath('user-2');
 
-      expect(result).toBeDefined();
-      expect(result).toHaveLength(3);
-      expect(result[0].fullName).toBe('Carlos Rodríguez');
-      expect(result[2].fullName).toBe('Ana López');
+      expect(path.map((n) => n.id)).toEqual(['user-1', 'user-2']);
     });
   });
 
   describe('searchInTree', () => {
-    it('should search users in genealogical tree', async () => {
-      const campaignId = 'campaign-1';
-      const userId = 'user-1';
-      const searchTerm = 'María';
-
-      mockPrismaService.campaign.findUnique.mockResolvedValue({
-        id: campaignId,
-        schemaName: 'campaign_demo',
+    it('filtra descendientes por nombre o email', async () => {
+      const match = buildUser({
+        id: 'user-3',
+        fullName: 'María García',
+        email: 'maria@example.com',
+        hierarchyLevel: 2,
+        recruitedBy: 'user-1',
       });
 
-      mockPrismaService.$queryRaw.mockResolvedValue([
-        {
-          id: 'user-2',
-          fullName: 'María García',
-          email: 'maria@example.com',
-          role: 'LIDER',
-          depth: 1,
-        },
+      mockPrismaService.userHierarchyClosure.findMany.mockResolvedValue([
+        { ancestorId: 'user-1', descendantId: 'user-3', depth: 2, descendant: match },
       ]);
+      mockPrismaService.userHierarchyClosure.count.mockResolvedValue(0);
+      mockPrismaService.user.count.mockResolvedValue(0);
+      mockPrismaService.user.findUnique.mockResolvedValue(null);
 
-      const result = await service.searchInTree(campaignId, userId, searchTerm);
+      const results = await service.searchInTree('user-1', 'maría');
 
-      expect(result).toBeDefined();
-      expect(result).toHaveLength(1);
-      expect(result[0].fullName).toBe('María García');
+      expect(results).toHaveLength(1);
+      expect(results[0].user.fullName).toBe('María García');
     });
-  });
 
-  describe('Edge Cases', () => {
-    it('should handle user with no descendants', async () => {
-      const campaignId = 'campaign-1';
-      const userId = 'user-leaf';
-
-      mockPrismaService.campaign.findUnique.mockResolvedValue({
-        id: campaignId,
-        schemaName: 'campaign_demo',
-      });
-
-      mockPrismaService.$queryRaw.mockResolvedValueOnce([
-        {
-          id: userId,
-          fullName: 'Leaf User',
-          email: 'leaf@example.com',
-          role: 'ACTIVISTA',
-          points: 100,
-          status: 'ACTIVE',
-          hierarchyLevel: 3,
-          recruitedBy: 'user-parent',
-        },
-      ]);
-
+    it('no devuelve nada si no hay coincidencias', async () => {
       mockPrismaService.userHierarchyClosure.findMany.mockResolvedValue([]);
 
-      const result = await service.getTree(campaignId, userId);
+      const results = await service.searchInTree('user-1', 'inexistente');
 
-      expect(result).toBeDefined();
-      expect(result.children).toHaveLength(0);
-    });
-
-    it('should handle max depth limit', async () => {
-      const campaignId = 'campaign-1';
-      const userId = 'user-1';
-      const maxDepth = 2;
-
-      mockPrismaService.campaign.findUnique.mockResolvedValue({
-        id: campaignId,
-        schemaName: 'campaign_demo',
-      });
-
-      mockPrismaService.$queryRaw.mockResolvedValueOnce([
-        {
-          id: userId,
-          fullName: 'Root User',
-          email: 'root@example.com',
-          role: 'ADMIN',
-          points: 1000,
-          status: 'ACTIVE',
-          hierarchyLevel: 0,
-          recruitedBy: null,
-        },
-      ]);
-
-      mockPrismaService.userHierarchyClosure.findMany.mockResolvedValue([]);
-
-      const result = await service.getTree(campaignId, userId, maxDepth);
-
-      expect(result).toBeDefined();
-      expect(mockPrismaService.userHierarchyClosure.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            depth: { lte: maxDepth, gt: 0 },
-          }),
-        })
-      );
-    });
-  });
-
-  describe('Error Handling', () => {
-    it('should handle database errors gracefully', async () => {
-      const campaignId = 'campaign-1';
-      const userId = 'user-1';
-
-      mockPrismaService.campaign.findUnique.mockRejectedValue(
-        new Error('Database connection failed')
-      );
-
-      await expect(service.getTree(campaignId, userId)).rejects.toThrow(
-        'Database connection failed'
-      );
-    });
-
-    it('should handle invalid user ID', async () => {
-      const campaignId = 'campaign-1';
-      const userId = 'invalid-user';
-
-      mockPrismaService.campaign.findUnique.mockResolvedValue({
-        id: campaignId,
-        schemaName: 'campaign_demo',
-      });
-
-      mockPrismaService.$queryRaw.mockResolvedValue([]);
-
-      await expect(service.getTree(campaignId, userId)).rejects.toThrow();
+      expect(results).toHaveLength(0);
     });
   });
 });

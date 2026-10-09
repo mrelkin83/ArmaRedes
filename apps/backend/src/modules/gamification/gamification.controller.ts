@@ -3,6 +3,7 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { PointsService } from './services/points.service';
 import { RanksService } from './services/ranks.service';
 import { BadgesService } from './services/badges.service';
+import { OptionalIntPipe } from '@/common/pipes/optional-int.pipe';
 // import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 @ApiTags('Gamification')
@@ -46,8 +47,8 @@ export class GamificationController {
   @ApiResponse({ status: 200, description: 'Historial de transacciones' })
   async getPointsHistory(
     @Request() req: any,
-    @Query('limit') limit?: number,
-    @Query('offset') offset?: number,
+    @Query('limit', new OptionalIntPipe({ min: 1, max: 200 })) limit?: number,
+    @Query('offset', new OptionalIntPipe({ min: 0 })) offset?: number,
   ) {
     const userId = req.user?.userId || 'test-user-id';
     return this.pointsService.getTransactionHistory(userId, limit, offset);
@@ -57,7 +58,7 @@ export class GamificationController {
   @ApiOperation({ summary: 'Obtener tabla de posiciones' })
   @ApiResponse({ status: 200, description: 'Top usuarios por puntos' })
   async getLeaderboard(
-    @Query('limit') limit?: number,
+    @Query('limit', new OptionalIntPipe({ min: 1, max: 200 })) limit?: number,
     @Query('territoryId') territoryId?: string,
   ) {
     return this.pointsService.getLeaderboard(limit, territoryId);
@@ -95,7 +96,7 @@ export class GamificationController {
   @ApiResponse({ status: 200, description: 'Usuarios del rango' })
   async getUsersByRank(
     @Param('rankId') rankId: string,
-    @Query('limit') limit?: number,
+    @Query('limit', new OptionalIntPipe({ min: 1, max: 200 })) limit?: number,
   ) {
     return this.ranksService.getUsersByRank(rankId, limit);
   }

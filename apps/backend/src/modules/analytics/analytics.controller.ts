@@ -96,7 +96,7 @@ export class AnalyticsController {
     @Param('campaignId') campaignId: string,
     @Query() filters: AnalyticsFiltersDto,
   ) {
-    return this.analyticsService.getLeaderboard(campaignId, filters);
+    return this.analyticsService.getLeaderboard(campaignId, filters, filters.limit);
   }
 
   @Get('recent-activities')
@@ -106,7 +106,11 @@ export class AnalyticsController {
     @Param('campaignId') campaignId: string,
     @Query() filters: AnalyticsFiltersDto,
   ) {
-    return this.analyticsService.getRecentActivities(campaignId, filters);
+    return this.analyticsService.getRecentActivities(
+      campaignId,
+      filters,
+      filters.limit,
+    );
   }
 
   @Get('activities/by-category')

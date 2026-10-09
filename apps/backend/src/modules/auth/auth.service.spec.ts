@@ -5,6 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
 import { PrismaService } from '@/database/prisma/prisma.service';
+import { TenantSchemaService } from '@/database/prisma/tenant-schema.service';
 import { RedisService } from '@/database/redis/redis.service';
 import { LoginDto, RegisterDto } from './dto';
 
@@ -55,6 +56,13 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: PrismaService, useValue: mockPrismaService },
+        {
+          provide: TenantSchemaService,
+          useValue: {
+            getSchemaName: jest.fn().mockResolvedValue('public'),
+            tableRef: jest.fn().mockImplementation((_c, table) => require('@prisma/client').Prisma.raw(`"public"."${table}"`)),
+          },
+        },
         { provide: JwtService, useValue: mockJwtService },
         { provide: RedisService, useValue: mockRedisService },
         { provide: ConfigService, useValue: mockConfigService },

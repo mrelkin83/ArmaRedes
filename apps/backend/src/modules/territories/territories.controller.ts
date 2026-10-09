@@ -71,6 +71,15 @@ export class TerritoriesController {
     return this.territoriesService.getHierarchyTree(campaignId, rootId);
   }
 
+  // Debe declararse antes que ':id': si no, la ruta literal 'import/stats'
+  // la captura el parámetro y devuelve 404.
+  @Get('import/stats')
+  @ApiOperation({ summary: 'Get import statistics' })
+  @ApiResponse({ status: 200, description: 'Import stats retrieved successfully' })
+  getImportStats(@Param('campaignId') campaignId: string) {
+    return this.colombiaDataService.getImportStats(campaignId);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get a territory by ID' })
   @ApiResponse({ status: 200, description: 'Territory retrieved successfully' })
@@ -132,10 +141,4 @@ export class TerritoriesController {
     return this.colombiaDataService.importColombianTerritories(campaignId);
   }
 
-  @Get('import/stats')
-  @ApiOperation({ summary: 'Get import statistics' })
-  @ApiResponse({ status: 200, description: 'Import stats retrieved successfully' })
-  getImportStats(@Param('campaignId') campaignId: string) {
-    return this.colombiaDataService.getImportStats(campaignId);
-  }
 }

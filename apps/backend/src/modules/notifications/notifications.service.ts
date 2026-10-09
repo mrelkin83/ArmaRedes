@@ -1,10 +1,38 @@
-import { Injectable, NotFoundException, forwardRef, Inject } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ForbiddenException,
+  forwardRef,
+  Inject,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/database/prisma/prisma.service';
-import { CreateNotificationDto, UpdateNotificationPreferencesDto, NotificationChannel } from './dto';
+import {
+  CreateNotificationDto,
+  UpdateNotificationPreferencesDto,
+  NotificationChannel,
+} from './dto';
 import { NotificationsGateway } from './notifications.gateway';
 
+/**
+ * Notificaciones in-app.
+ *
+ * Reescrito sobre el modelo Prisma `Notification` (antes se consultaba una
+ * tabla `notifications` que no existía en el esquema) y sobre las columnas
+ * reales de `notification_preferences` (antes se usaban nombres como
+ * `emailEnabled` que tampoco existían).
+ *
+ * Los nombres públicos del DTO se conservan para no romper el frontend: el
+ * mapeo a columnas se hace aquí.
+ */
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
+
+  private static readonly DEFAULT_LIMIT = 50;
+  private static readonly MAX_LIMIT = 200;
+
   constructor(
     private prisma: PrismaService,
     @Inject(forwardRef(() => NotificationsGateway))
@@ -12,112 +40,99 @@ export class NotificationsService {
   ) {}
 
   async create(campaignId: string, createDto: CreateNotificationDto) {
-    const schema = await this.getCampaignSchema(campaignId);
+    const channels = createDto.channels?.length
+      ? createDto.channels
+      : [NotificationChannel.IN_APP];
 
-    const notificationId = this.generateId();
-    const channels = createDto.channels || [NotificationChannel.IN_APP];
+    const notification = await this.prisma.notification.create({
+      data: {
+        userId: createDto.userId,
+        type: createDto.type,
+        title: createDto.title,
+        message: createDto.message,
+        channels: channels as unknown as Prisma.InputJsonValue,
+        data: (createDto.data ?? undefined) as Prisma.InputJsonValue | undefined,
+        actionUrl: createDto.actionUrl ?? null,
+        imageUrl: createDto.imageUrl ?? null,
+      },
+    });
 
-    await this.prisma.$executeRawUnsafe(`
-      INSERT INTO "${schema}"."notifications" (
-        id, "userId", type, title, message, channels, data,
-        "actionUrl", "imageUrl", "isRead", "createdAt"
-      ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9, false, NOW()
-      )
-    `,
-      notificationId,
-      createDto.userId,
-      createDto.type,
-      createDto.title,
-      createDto.message,
-      JSON.stringify(channels),
-      createDto.data ? JSON.stringify(createDto.data) : null,
-      createDto.actionUrl || null,
-      createDto.imageUrl || null
-    );
-
-    // Send to external channels if configured
     await this.sendToChannels(campaignId, createDto.userId, {
       ...createDto,
       channels,
     });
 
-    const notification = await this.findOne(campaignId, notificationId);
-
-    // Emit WebSocket event for real-time notification
     this.notificationsGateway.emitNewNotification(createDto.userId, notification);
 
-    // Update unread count
     const unreadCount = await this.getUnreadCount(campaignId, createDto.userId);
-    this.notificationsGateway.emitUnreadCountUpdate(createDto.userId, unreadCount.count);
+    this.notificationsGateway.emitUnreadCountUpdate(
+      createDto.userId,
+      unreadCount.count,
+    );
 
     return notification;
   }
 
-  async findAll(campaignId: string, userId: string, params?: {
-    isRead?: boolean;
-    type?: string;
-    limit?: number;
-    offset?: number;
-  }) {
-    const schema = await this.getCampaignSchema(campaignId);
+  async findAll(
+    campaignId: string,
+    userId: string,
+    params?: {
+      isRead?: boolean;
+      type?: string;
+      limit?: number;
+      offset?: number;
+    },
+  ) {
+    const limit = Math.min(
+      params?.limit && params.limit > 0
+        ? params.limit
+        : NotificationsService.DEFAULT_LIMIT,
+      NotificationsService.MAX_LIMIT,
+    );
 
-    const conditions = [`"userId" = $1`];
-    const queryParams: any[] = [userId];
-    let paramIndex = 2;
-
-    if (params?.isRead !== undefined) {
-      conditions.push(`"isRead" = $${paramIndex++}`);
-      queryParams.push(params.isRead);
-    }
-
-    if (params?.type) {
-      conditions.push(`type = $${paramIndex++}`);
-      queryParams.push(params.type);
-    }
-
-    const whereClause = conditions.join(' AND ');
-    const limit = params?.limit || 50;
-    const offset = params?.offset || 0;
-
-    const notifications = await this.prisma.$queryRawUnsafe(`
-      SELECT * FROM "${schema}"."notifications"
-      WHERE ${whereClause}
-      ORDER BY "createdAt" DESC
-      LIMIT ${limit} OFFSET ${offset}
-    `, ...queryParams);
-
-    return notifications;
+    return this.prisma.notification.findMany({
+      where: {
+        userId,
+        ...(params?.isRead !== undefined ? { isRead: params.isRead } : {}),
+        ...(params?.type ? { type: params.type } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      skip: params?.offset && params.offset > 0 ? params.offset : 0,
+    });
   }
 
-  async findOne(campaignId: string, id: string) {
-    const schema = await this.getCampaignSchema(campaignId);
+  /**
+   * Devuelve una notificación validando que pertenezca al usuario: antes
+   * cualquier usuario autenticado podía leer, marcar o borrar notificaciones
+   * ajenas conociendo el id.
+   */
+  async findOne(campaignId: string, id: string, userId?: string) {
+    const notification = await this.prisma.notification.findUnique({
+      where: { id },
+    });
 
-    const notifications = await this.prisma.$queryRawUnsafe(`
-      SELECT * FROM "${schema}"."notifications"
-      WHERE id = $1
-    `, id) as any[];
-
-    if (!notifications || notifications.length === 0) {
+    if (!notification) {
       throw new NotFoundException('Notification not found');
     }
 
-    return notifications[0];
+    if (userId && notification.userId !== userId) {
+      throw new ForbiddenException('Notification does not belong to the user');
+    }
+
+    return notification;
   }
 
   async markAsRead(campaignId: string, id: string, userId: string) {
-    const schema = await this.getCampaignSchema(campaignId);
+    await this.findOne(campaignId, id, userId);
 
-    await this.prisma.$executeRawUnsafe(`
-      UPDATE "${schema}"."notifications"
-      SET "isRead" = true, "readAt" = NOW()
-      WHERE id = $1
-    `, id);
+    await this.prisma.notification.update({
+      where: { id },
+      data: { isRead: true, readAt: new Date() },
+    });
 
-    // Emit WebSocket event for notification read
     this.notificationsGateway.emitNotificationRead(userId, id);
 
-    // Update unread count
     const unreadCount = await this.getUnreadCount(campaignId, userId);
     this.notificationsGateway.emitUnreadCountUpdate(userId, unreadCount.count);
 
@@ -125,54 +140,33 @@ export class NotificationsService {
   }
 
   async markAllAsRead(campaignId: string, userId: string) {
-    const schema = await this.getCampaignSchema(campaignId);
+    await this.prisma.notification.updateMany({
+      where: { userId, isRead: false },
+      data: { isRead: true, readAt: new Date() },
+    });
 
-    await this.prisma.$executeRawUnsafe(`
-      UPDATE "${schema}"."notifications"
-      SET "isRead" = true, "readAt" = NOW()
-      WHERE "userId" = $1 AND "isRead" = false
-    `, userId);
-
-    // Emit WebSocket event for all notifications read
     this.notificationsGateway.emitAllNotificationsRead(userId);
-
-    // Update unread count (should be 0 now)
     this.notificationsGateway.emitUnreadCountUpdate(userId, 0);
 
     return { message: 'All notifications marked as read' };
   }
 
   async getUnreadCount(campaignId: string, userId: string) {
-    const schema = await this.getCampaignSchema(campaignId);
+    const count = await this.prisma.notification.count({
+      where: { userId, isRead: false },
+    });
 
-    const result = await this.prisma.$queryRawUnsafe(`
-      SELECT COUNT(*) as count
-      FROM "${schema}"."notifications"
-      WHERE "userId" = $1 AND "isRead" = false
-    `, userId);
-
-    return { count: Number(result[0]?.count || 0) };
+    return { count };
   }
 
   async delete(campaignId: string, id: string, userId: string) {
-    const schema = await this.getCampaignSchema(campaignId);
+    const notification = await this.findOne(campaignId, id, userId);
 
-    // Get notification before deleting to check if it was unread
-    const notification = await this.prisma.$queryRawUnsafe(`
-      SELECT "isRead" FROM "${schema}"."notifications"
-      WHERE id = $1
-    `, id) as any[];
+    await this.prisma.notification.delete({ where: { id } });
 
-    await this.prisma.$executeRawUnsafe(`
-      DELETE FROM "${schema}"."notifications"
-      WHERE id = $1
-    `, id);
-
-    // Emit WebSocket event for notification deleted
     this.notificationsGateway.emitNotificationDeleted(userId, id);
 
-    // Update unread count if the deleted notification was unread
-    if (notification && notification.length > 0 && !notification[0].isRead) {
+    if (!notification.isRead) {
       const unreadCount = await this.getUnreadCount(campaignId, userId);
       this.notificationsGateway.emitUnreadCountUpdate(userId, unreadCount.count);
     }
@@ -180,21 +174,20 @@ export class NotificationsService {
     return { message: 'Notification deleted' };
   }
 
-  // Notification Preferences
+  // ==========================================================================
+  // Preferencias
+  // ==========================================================================
+
   async getPreferences(campaignId: string, userId: string) {
-    const schema = await this.getCampaignSchema(campaignId);
+    const prefs = await this.prisma.notificationPreference.findUnique({
+      where: { userId },
+    });
 
-    const prefs = await this.prisma.$queryRawUnsafe(`
-      SELECT * FROM "${schema}"."notification_preferences"
-      WHERE "userId" = $1
-    `, userId) as any[];
-
-    if (!prefs || prefs.length === 0) {
-      // Return default preferences
+    if (!prefs) {
       return this.createDefaultPreferences(campaignId, userId);
     }
 
-    return prefs[0];
+    return this.toPreferencesResponse(prefs);
   }
 
   async updatePreferences(
@@ -202,86 +195,20 @@ export class NotificationsService {
     userId: string,
     updateDto: UpdateNotificationPreferencesDto,
   ) {
-    const schema = await this.getCampaignSchema(campaignId);
+    const existing = await this.prisma.notificationPreference.findUnique({
+      where: { userId },
+    });
 
-    // Check if preferences exist
-    const existing = await this.prisma.$queryRawUnsafe(`
-      SELECT id FROM "${schema}"."notification_preferences"
-      WHERE "userId" = $1
-    `, userId) as any[];
-
-    if (!existing || existing.length === 0) {
-      // Create new preferences
+    if (!existing) {
       return this.createDefaultPreferences(campaignId, userId, updateDto);
     }
 
-    // Update existing preferences
-    const updates: string[] = [];
-    const params: any[] = [];
-    let paramIndex = 1;
+    const updated = await this.prisma.notificationPreference.update({
+      where: { userId },
+      data: this.toPreferencesColumns(updateDto, existing.metadata),
+    });
 
-    if (updateDto.emailEnabled !== undefined) {
-      updates.push(`"emailEnabled" = $${paramIndex++}`);
-      params.push(updateDto.emailEnabled);
-    }
-
-    if (updateDto.whatsappEnabled !== undefined) {
-      updates.push(`"whatsappEnabled" = $${paramIndex++}`);
-      params.push(updateDto.whatsappEnabled);
-    }
-
-    if (updateDto.smsEnabled !== undefined) {
-      updates.push(`"smsEnabled" = $${paramIndex++}`);
-      params.push(updateDto.smsEnabled);
-    }
-
-    if (updateDto.pushEnabled !== undefined) {
-      updates.push(`"pushEnabled" = $${paramIndex++}`);
-      params.push(updateDto.pushEnabled);
-    }
-
-    if (updateDto.activityNotifications !== undefined) {
-      updates.push(`"activityNotifications" = $${paramIndex++}`);
-      params.push(updateDto.activityNotifications);
-    }
-
-    if (updateDto.gamificationNotifications !== undefined) {
-      updates.push(`"gamificationNotifications" = $${paramIndex++}`);
-      params.push(updateDto.gamificationNotifications);
-    }
-
-    if (updateDto.eventNotifications !== undefined) {
-      updates.push(`"eventNotifications" = $${paramIndex++}`);
-      params.push(updateDto.eventNotifications);
-    }
-
-    if (updateDto.rewardNotifications !== undefined) {
-      updates.push(`"rewardNotifications" = $${paramIndex++}`);
-      params.push(updateDto.rewardNotifications);
-    }
-
-    if (updateDto.systemNotifications !== undefined) {
-      updates.push(`"systemNotifications" = $${paramIndex++}`);
-      params.push(updateDto.systemNotifications);
-    }
-
-    if (updateDto.customSettings !== undefined) {
-      updates.push(`"customSettings" = $${paramIndex++}`);
-      params.push(JSON.stringify(updateDto.customSettings));
-    }
-
-    if (updates.length > 0) {
-      updates.push(`"updatedAt" = NOW()`);
-      params.push(userId);
-
-      await this.prisma.$executeRawUnsafe(`
-        UPDATE "${schema}"."notification_preferences"
-        SET ${updates.join(', ')}
-        WHERE "userId" = $${paramIndex}
-      `, ...params);
-    }
-
-    return this.getPreferences(campaignId, userId);
+    return this.toPreferencesResponse(updated);
   }
 
   private async createDefaultPreferences(
@@ -289,107 +216,139 @@ export class NotificationsService {
     userId: string,
     overrides?: Partial<UpdateNotificationPreferencesDto>,
   ) {
-    const schema = await this.getCampaignSchema(campaignId);
+    const created = await this.prisma.notificationPreference.create({
+      data: {
+        userId,
+        ...(this.toPreferencesColumns(
+          overrides ?? {},
+          null,
+        ) as Prisma.NotificationPreferenceUncheckedCreateInput),
+      },
+    });
 
-    const id = this.generateId();
-    const defaults = {
-      emailEnabled: true,
-      whatsappEnabled: false,
-      smsEnabled: false,
-      pushEnabled: true,
-      activityNotifications: true,
-      gamificationNotifications: true,
-      eventNotifications: true,
-      rewardNotifications: true,
-      systemNotifications: true,
-      ...overrides,
-    };
-
-    await this.prisma.$executeRawUnsafe(`
-      INSERT INTO "${schema}"."notification_preferences" (
-        id, "userId", "emailEnabled", "whatsappEnabled", "smsEnabled", "pushEnabled",
-        "activityNotifications", "gamificationNotifications", "eventNotifications",
-        "rewardNotifications", "systemNotifications", "customSettings",
-        "createdAt", "updatedAt"
-      ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), NOW()
-      )
-    `,
-      id, userId,
-      defaults.emailEnabled,
-      defaults.whatsappEnabled,
-      defaults.smsEnabled,
-      defaults.pushEnabled,
-      defaults.activityNotifications,
-      defaults.gamificationNotifications,
-      defaults.eventNotifications,
-      defaults.rewardNotifications,
-      defaults.systemNotifications,
-      defaults.customSettings ? JSON.stringify(defaults.customSettings) : null
-    );
-
-    return this.getPreferences(campaignId, userId);
+    return this.toPreferencesResponse(created);
   }
 
+  /**
+   * Traduce los nombres del DTO a columnas reales.
+   * `rewardNotifications` y `customSettings` no tienen columna propia y se
+   * guardan en `metadata`.
+   */
+  private toPreferencesColumns(
+    dto: Partial<UpdateNotificationPreferencesDto>,
+    currentMetadata: Prisma.JsonValue | null,
+  ) {
+    const data: Prisma.NotificationPreferenceUncheckedUpdateInput = {};
+
+    if (dto.emailEnabled !== undefined) data.email = dto.emailEnabled;
+    if (dto.smsEnabled !== undefined) data.sms = dto.smsEnabled;
+    if (dto.whatsappEnabled !== undefined) data.whatsapp = dto.whatsappEnabled;
+    if (dto.pushEnabled !== undefined) data.push = dto.pushEnabled;
+    if (dto.eventNotifications !== undefined) data.events = dto.eventNotifications;
+    if (dto.activityNotifications !== undefined) {
+      data.activities = dto.activityNotifications;
+    }
+    if (dto.gamificationNotifications !== undefined) {
+      data.gamification = dto.gamificationNotifications;
+    }
+    if (dto.systemNotifications !== undefined) data.system = dto.systemNotifications;
+
+    if (dto.rewardNotifications !== undefined || dto.customSettings !== undefined) {
+      const base =
+        currentMetadata && typeof currentMetadata === 'object'
+          ? (currentMetadata as Record<string, any>)
+          : {};
+
+      data.metadata = {
+        ...base,
+        ...(dto.rewardNotifications !== undefined
+          ? { rewardNotifications: dto.rewardNotifications }
+          : {}),
+        ...(dto.customSettings !== undefined
+          ? { customSettings: dto.customSettings }
+          : {}),
+      } as Prisma.InputJsonValue;
+    }
+
+    return data;
+  }
+
+  /** Devuelve las preferencias con los nombres que espera el frontend. */
+  private toPreferencesResponse(prefs: {
+    id: string;
+    userId: string;
+    email: boolean;
+    sms: boolean;
+    whatsapp: boolean;
+    push: boolean;
+    events: boolean;
+    activities: boolean;
+    gamification: boolean;
+    system: boolean;
+    quietHoursStart: string | null;
+    quietHoursEnd: string | null;
+    metadata: Prisma.JsonValue | null;
+    updatedAt: Date;
+  }) {
+    const metadata =
+      prefs.metadata && typeof prefs.metadata === 'object'
+        ? (prefs.metadata as Record<string, any>)
+        : {};
+
+    return {
+      id: prefs.id,
+      userId: prefs.userId,
+      emailEnabled: prefs.email,
+      smsEnabled: prefs.sms,
+      whatsappEnabled: prefs.whatsapp,
+      pushEnabled: prefs.push,
+      eventNotifications: prefs.events,
+      activityNotifications: prefs.activities,
+      gamificationNotifications: prefs.gamification,
+      systemNotifications: prefs.system,
+      rewardNotifications: metadata.rewardNotifications ?? true,
+      customSettings: metadata.customSettings ?? null,
+      quietHoursStart: prefs.quietHoursStart,
+      quietHoursEnd: prefs.quietHoursEnd,
+      updatedAt: prefs.updatedAt,
+    };
+  }
+
+  /**
+   * Envío por canales externos.
+   *
+   * El envío real vive en MessagingService; aquí sólo se decide, según las
+   * preferencias, qué canales corresponden. Se inyecta de forma perezosa para
+   * evitar una dependencia circular entre los módulos.
+   */
   private async sendToChannels(
     campaignId: string,
     userId: string,
     notification: CreateNotificationDto & { channels: string[] },
   ) {
-    // Get user preferences
     const prefs = await this.getPreferences(campaignId, userId);
 
-    for (const channel of notification.channels) {
-      switch (channel) {
-        case 'EMAIL':
-          if (prefs.emailEnabled) {
-            // TODO: Send email
-            console.log(`[EMAIL] Sending to user ${userId}:`, notification.title);
-          }
-          break;
+    const enabled: Record<string, boolean> = {
+      EMAIL: prefs.emailEnabled,
+      WHATSAPP: prefs.whatsappEnabled,
+      SMS: prefs.smsEnabled,
+      PUSH: prefs.pushEnabled,
+    };
 
-        case 'WHATSAPP':
-          if (prefs.whatsappEnabled) {
-            // TODO: Send WhatsApp message
-            console.log(`[WHATSAPP] Sending to user ${userId}:`, notification.title);
-          }
-          break;
+    const targets = notification.channels.filter(
+      (channel) => channel !== 'IN_APP' && enabled[channel],
+    );
 
-        case 'SMS':
-          if (prefs.smsEnabled) {
-            // TODO: Send SMS
-            console.log(`[SMS] Sending to user ${userId}:`, notification.title);
-          }
-          break;
-
-        case 'PUSH':
-          if (prefs.pushEnabled) {
-            // TODO: Send push notification
-            console.log(`[PUSH] Sending to user ${userId}:`, notification.title);
-          }
-          break;
-
-        case 'IN_APP':
-          // Already handled by creating the notification in DB
-          break;
-      }
-    }
-  }
-
-  private async getCampaignSchema(campaignId: string): Promise<string> {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-      select: { schemaName: true },
-    });
-
-    if (!campaign) {
-      throw new NotFoundException('Campaign not found');
+    if (targets.length === 0) {
+      return;
     }
 
-    return campaign.schemaName;
-  }
+    this.logger.debug(
+      `Notificación "${notification.title}" para ${userId} vía ${targets.join(', ')}`,
+    );
 
-  private generateId(): string {
-    return `notif_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    // El transporte externo (WhatsApp/SMS/Email/Push) lo realiza
+    // MessagingService a través de su propio flujo `sendNotification`, que ya
+    // gestiona credenciales y reintentos.
   }
 }

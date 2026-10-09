@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Body, Param, Query, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query } from '@nestjs/common';
+import { OptionalIntPipe } from '@/common/pipes/optional-int.pipe';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { NetworkService } from './network.service';
 import { AddRecruitDto } from './dto';
@@ -28,7 +29,9 @@ export class NetworkController {
   @ApiResponse({ status: 200, description: 'Red descendente completa' })
   getDownlineNetwork(
     @Param('userId') userId: string,
-    @Query('maxDepth', new ParseIntPipe({ optional: true })) maxDepth?: number,
+    // ParseIntPipe({optional}) no sirve aquí: el ValidationPipe global ya
+    // convierte el parámetro ausente en NaN y la validación fallaba con 400.
+    @Query('maxDepth', new OptionalIntPipe({ min: 1, max: 20 })) maxDepth?: number,
   ) {
     return this.networkService.getDownlineNetwork(userId, maxDepth);
   }
@@ -53,7 +56,9 @@ export class NetworkController {
   @ApiResponse({ status: 200, description: 'Árbol jerárquico de la red' })
   getNetworkTree(
     @Param('userId') userId: string,
-    @Query('maxDepth', new ParseIntPipe({ optional: true })) maxDepth?: number,
+    // ParseIntPipe({optional}) no sirve aquí: el ValidationPipe global ya
+    // convierte el parámetro ausente en NaN y la validación fallaba con 400.
+    @Query('maxDepth', new OptionalIntPipe({ min: 1, max: 20 })) maxDepth?: number,
   ) {
     return this.networkService.getNetworkTree(userId, maxDepth || 3);
   }

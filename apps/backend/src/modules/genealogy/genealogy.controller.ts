@@ -4,6 +4,7 @@ import { GenealogyService } from './genealogy.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { ROLES } from '@/shared/constants/permissions';
 
 /**
  * 🔴 CONTRATO TÉCNICO: Controller del Árbol de Poder
@@ -18,7 +19,15 @@ export class GenealogyController {
   constructor(private readonly genealogyService: GenealogyService) {}
 
   @Get('tree')
-  @Roles('USER', 'COORDINATOR', 'LEADER', 'ADMIN')
+  @Roles(
+    ROLES.CAMPAIGN_ADMIN,
+    ROLES.COMANDO_CENTRAL,
+    ROLES.LIDER_NODO,
+    ROLES.COORDINADOR,
+    ROLES.ACTIVISTA,
+    ROLES.TESTIGO_ELECTORAL,
+    ROLES.AUDITOR,
+  )
   @ApiOperation({
     summary: '🔴 Obtener Árbol Genealógico',
     description: `
@@ -72,7 +81,7 @@ export class GenealogyController {
   }
 
   @Get('tree/:userId')
-  @Roles('LEADER', 'ADMIN')
+  @Roles(ROLES.CAMPAIGN_ADMIN, ROLES.COMANDO_CENTRAL, ROLES.LIDER_NODO)
   @ApiOperation({
     summary: 'Obtener árbol de otro usuario (Admin/Leader)',
     description: 'Permite a administradores y líderes ver el árbol genealógico de cualquier usuario',
@@ -91,7 +100,15 @@ export class GenealogyController {
   }
 
   @Get('stats')
-  @Roles('USER', 'COORDINATOR', 'LEADER', 'ADMIN')
+  @Roles(
+    ROLES.CAMPAIGN_ADMIN,
+    ROLES.COMANDO_CENTRAL,
+    ROLES.LIDER_NODO,
+    ROLES.COORDINADOR,
+    ROLES.ACTIVISTA,
+    ROLES.TESTIGO_ELECTORAL,
+    ROLES.AUDITOR,
+  )
   @ApiOperation({
     summary: '📊 Estadísticas Genealógicas',
     description: `
@@ -128,7 +145,7 @@ export class GenealogyController {
   }
 
   @Get('stats/:userId')
-  @Roles('LEADER', 'ADMIN')
+  @Roles(ROLES.CAMPAIGN_ADMIN, ROLES.COMANDO_CENTRAL, ROLES.LIDER_NODO)
   @ApiOperation({ summary: 'Estadísticas de otro usuario' })
   @ApiParam({ name: 'userId', type: String })
   async getUserStats(@Req() req: any, @Param('userId') userId: string) {
@@ -137,7 +154,15 @@ export class GenealogyController {
   }
 
   @Get('path')
-  @Roles('USER', 'COORDINATOR', 'LEADER', 'ADMIN')
+  @Roles(
+    ROLES.CAMPAIGN_ADMIN,
+    ROLES.COMANDO_CENTRAL,
+    ROLES.LIDER_NODO,
+    ROLES.COORDINADOR,
+    ROLES.ACTIVISTA,
+    ROLES.TESTIGO_ELECTORAL,
+    ROLES.AUDITOR,
+  )
   @ApiOperation({
     summary: 'Ruta Genealógica',
     description: 'Retorna la ruta desde la raíz del árbol hasta el usuario actual',
@@ -159,7 +184,15 @@ export class GenealogyController {
   }
 
   @Get('search')
-  @Roles('USER', 'COORDINATOR', 'LEADER', 'ADMIN')
+  @Roles(
+    ROLES.CAMPAIGN_ADMIN,
+    ROLES.COMANDO_CENTRAL,
+    ROLES.LIDER_NODO,
+    ROLES.COORDINADOR,
+    ROLES.ACTIVISTA,
+    ROLES.TESTIGO_ELECTORAL,
+    ROLES.AUDITOR,
+  )
   @ApiOperation({
     summary: 'Buscar en Árbol Genealógico',
     description: 'Busca usuarios dentro de tu red genealógica por nombre o email',

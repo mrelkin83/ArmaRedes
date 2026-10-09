@@ -1,7 +1,9 @@
 module.exports = {
   parser: '@typescript-eslint/parser',
   parserOptions: {
-    project: 'tsconfig.json',
+    // Se incluye tsconfig.spec.json: con sólo tsconfig.json (que excluye
+    // **/*.spec.ts) el linter fallaba con un error de parseo en cada test.
+    project: ['tsconfig.json', 'tsconfig.spec.json'],
     tsconfigRootDir: __dirname,
     sourceType: 'module',
   },

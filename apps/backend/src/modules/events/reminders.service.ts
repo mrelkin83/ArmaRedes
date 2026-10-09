@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '@/database/prisma/prisma.service';
+import { TenantSchemaService } from '@/database/prisma/tenant-schema.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationChannel } from '../notifications/dto/create-notification.dto';
 import { CreateReminderDto, ReminderTiming, ReminderType } from './dto/create-reminder.dto';
@@ -10,6 +11,7 @@ export class EventRemindersService {
 
   constructor(
     private prisma: PrismaService,
+    private tenantSchema: TenantSchemaService,
     private notificationsService: NotificationsService,
   ) {}
 
@@ -225,16 +227,7 @@ export class EventRemindersService {
    * Get campaign schema name
    */
   private async getCampaignSchema(campaignId: string): Promise<string> {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-      select: { schemaName: true },
-    });
-
-    if (!campaign) {
-      throw new Error('Campaign not found');
-    }
-
-    return campaign.schemaName;
+    return this.tenantSchema.getSchemaName(campaignId);
   }
 
   /**

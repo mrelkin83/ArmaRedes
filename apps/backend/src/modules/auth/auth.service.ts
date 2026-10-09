@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import {
   Injectable,
   UnauthorizedException,
@@ -9,11 +10,11 @@ import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/database/prisma/prisma.service';
+import { TenantSchemaService } from '@/database/prisma/tenant-schema.service';
 import { RedisService } from '@/database/redis/redis.service';
 import { LoginDto, RegisterDto } from './dto';
 import { JwtPayload, AuthResponse, AuthTokens } from './interfaces/jwt-payload.interface';
 import { getRolePermissions } from '@/shared/constants/permissions';
-import { createTableReference } from '@/common/utils/sql-helpers';
 
 @Injectable()
 export class AuthService {
@@ -21,6 +22,7 @@ export class AuthService {
 
   constructor(
     private prisma: PrismaService,
+    private tenantSchema: TenantSchemaService,
     private jwtService: JwtService,
     private configService: ConfigService,
     private redisService: RedisService,
@@ -97,7 +99,7 @@ export class AuthService {
     }
 
     // Query user from campaign schema using safe table reference
-    const usersTable = createTableReference(campaign.schemaName, 'users');
+    const usersTable = await this.tenantSchema.tableRef(campaign.id, 'users');
     const users = await this.prisma.$queryRaw<any[]>(
       Prisma.sql`SELECT * FROM ${usersTable} WHERE "email" = ${email} LIMIT 1`
     );
@@ -160,7 +162,7 @@ export class AuthService {
     }
 
     // Check if user already exists using safe table reference
-    const usersTable = createTableReference(campaign.schemaName, 'users');
+    const usersTable = await this.tenantSchema.tableRef(campaign.id, 'users');
     const existingUsers = await this.prisma.$queryRaw<any[]>(
       Prisma.sql`
         SELECT * FROM ${usersTable}
@@ -211,32 +213,46 @@ export class AuthService {
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Create user in campaign schema using safe table reference
-    const hierarchyLevel = recruitedBy ? 1 : 0;
+    // El nivel jerárquico es el del reclutador + 1. Antes se fijaba siempre a
+    // 1, lo que aplanaba el árbol a partir del segundo nivel.
+    let hierarchyLevel = 0;
 
-    await this.prisma.$executeRaw(
+    if (recruitedBy) {
+      const recruiters = await this.prisma.$queryRaw<any[]>(
+        Prisma.sql`
+          SELECT "hierarchyLevel" FROM ${usersTable}
+          WHERE "id" = ${recruitedBy} LIMIT 1
+        `,
+      );
+
+      if (!recruiters[0]) {
+        throw new ConflictException('Recruiter not found in this campaign');
+      }
+
+      hierarchyLevel = Number(recruiters[0].hierarchyLevel ?? 0) + 1;
+    }
+
+    // La columna "id" es TEXT NOT NULL sin default en la base de datos (Prisma
+    // genera el cuid en el cliente), así que hay que proporcionarlo aquí.
+    const users = await this.prisma.$queryRaw<any[]>(
       Prisma.sql`
         INSERT INTO ${usersTable} (
-          "email", "phone", "password", "fullName", "documentType", "documentNumber",
+          "id", "email", "phone", "password", "fullName", "documentType", "documentNumber",
           "role", "recruitedBy", "hierarchyLevel", "points", "status", "createdAt", "updatedAt"
         ) VALUES (
-          ${email}, ${phone}, ${hashedPassword},
+          ${randomUUID()}, ${email}, ${phone}, ${hashedPassword},
           ${userData.fullName}, ${userData.documentType}, ${userData.documentNumber},
-          ${userData.role}, ${recruitedBy || null}, ${hierarchyLevel}, 0, 'ACTIVE', NOW(), NOW()
+          ${userData.role}::"Role", ${recruitedBy || null}, ${hierarchyLevel}, 0, 'ACTIVE', NOW(), NOW()
         )
+        RETURNING *
       `
-    );
-
-    // Retrieve the created user using safe table reference
-    const users = await this.prisma.$queryRaw<any[]>(
-      Prisma.sql`SELECT * FROM ${usersTable} WHERE "email" = ${email} LIMIT 1`
     );
 
     const user = users[0];
 
     // If recruited by someone, create hierarchy closure entries
     if (recruitedBy) {
-      await this.createHierarchyClosures(campaign.schemaName, user.id, recruitedBy);
+      await this.createHierarchyClosures(campaign.id, user.id, recruitedBy);
     }
 
     // 🔴 MARCAR INVITACIÓN COMO ACEPTADA
@@ -360,11 +376,14 @@ export class AuthService {
    * Create hierarchy closure entries for new user
    */
   private async createHierarchyClosures(
-    schemaName: string,
+    campaignId: string,
     userId: string,
     recruiterId: string,
   ): Promise<void> {
-    const hierarchyTable = createTableReference(schemaName, 'user_hierarchy_closure');
+    const hierarchyTable = await this.tenantSchema.tableRef(
+      campaignId,
+      'user_hierarchy_closure',
+    );
 
     // Self-reference (depth 0) using safe table reference
     await this.prisma.$executeRaw(
@@ -416,7 +435,7 @@ export class AuthService {
     }
 
     // Get user using safe table reference
-    const usersTable = createTableReference(campaign.schemaName, 'users');
+    const usersTable = await this.tenantSchema.tableRef(campaign.id, 'users');
     const users = await this.prisma.$queryRaw<any[]>(
       Prisma.sql`SELECT * FROM ${usersTable} WHERE "id" = ${userId} LIMIT 1`
     );

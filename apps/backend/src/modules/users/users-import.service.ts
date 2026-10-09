@@ -15,7 +15,7 @@ interface CsvUserRow {
   reclutador?: string;
 }
 
-interface ImportResult {
+export interface ImportResult {
   success: number;
   failed: number;
   errors: ImportError[];
@@ -28,7 +28,7 @@ interface ImportError {
   error: string;
 }
 
-interface ValidationResult {
+export interface ValidationResult {
   isValid: boolean;
   errors: ImportError[];
   preview: CsvUserRow[];

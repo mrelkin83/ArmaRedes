@@ -4,6 +4,18 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+
+/**
+ * PostgreSQL devuelve COUNT/SUM como BigInt y `JSON.stringify` no sabe
+ * serializarlo: cualquier endpoint con agregaciones respondía
+ * «Do not know how to serialize a BigInt» (500). Se define la conversión una
+ * sola vez para toda la aplicación.
+ */
+(BigInt.prototype as any).toJSON = function () {
+  const asNumber = Number(this);
+  return Number.isSafeInteger(asNumber) ? asNumber : this.toString();
+};
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -31,6 +43,10 @@ async function bootstrap() {
     type: VersioningType.URI,
     defaultVersion: '1',
   });
+
+  // Filtro global de excepciones: traduce errores de Prisma y registra la
+  // causa real en lugar de devolver un 500 opaco.
+  app.useGlobalFilters(new AllExceptionsFilter());
 
   // Global validation pipe
   app.useGlobalPipes(

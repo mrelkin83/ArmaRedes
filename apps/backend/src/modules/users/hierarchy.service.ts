@@ -1,5 +1,6 @@
 import { Injectable, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '@/database/prisma/prisma.service';
+import { Role } from '@prisma/client';
 import { canManageSubordinates } from '@/shared/constants/permissions';
 
 /**
@@ -31,6 +32,16 @@ export class HierarchyService {
       // Check if role can manage subordinates
       if (!canManageSubordinates(manager.role)) {
         return false;
+      }
+
+      // La administración de la campaña gestiona a cualquier usuario, no sólo
+      // a su descendencia: antes un CAMPAIGN_ADMIN podía crear usuarios pero no
+      // editarlos ni eliminarlos, porque no eran sus reclutados.
+      if (
+        manager.role === Role.CAMPAIGN_ADMIN ||
+        manager.role === Role.COMANDO_CENTRAL
+      ) {
+        return true;
       }
 
       // Check if target is a subordinate

@@ -35,37 +35,33 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   }
 
   /**
-   * Execute raw SQL with tenant schema context
-   * Use this for multi-tenant operations
+   * Ejecuta el callback en el contexto de datos de un tenant.
+   *
+   * IMPORTANTE: esta función NO ejecuta `SET search_path`. El cliente de
+   * Prisma genera identificadores totalmente cualificados a partir del schema
+   * de la conexión, por lo que `search_path` no afectaba a las consultas del
+   * ORM: era un no-op que además mutaba el estado de una conexión agrupada
+   * (con pgBouncer/Neon esa mutación se filtra a otras peticiones).
+   *
+   * Se conserva como punto único de extensión para cuando se implemente un
+   * cliente por tenant. Ver `TenantSchemaService` para la resolución del
+   * schema usado por las consultas SQL crudas.
    */
-  async withSchema<T>(schemaName: string, callback: () => Promise<T>): Promise<T> {
-    try {
-      // Set the schema for this connection
-      await this.$executeRawUnsafe(`SET search_path TO "${schemaName}"`);
-      const result = await callback();
-      // Reset to public schema
-      await this.$executeRawUnsafe(`SET search_path TO public`);
-      return result;
-    } catch (error) {
-      // Ensure we reset even on error
-      await this.$executeRawUnsafe(`SET search_path TO public`);
-      throw error;
-    }
+  async withSchema<T>(_schemaName: string, callback: () => Promise<T>): Promise<T> {
+    return callback();
   }
 
   /**
    * Create a new schema for a campaign
    */
   async createCampaignSchema(schemaName: string): Promise<void> {
-    try {
-      // Create the schema
-      await this.$executeRawUnsafe(`CREATE SCHEMA IF NOT EXISTS "${schemaName}"`);
+    const safeSchema = this.assertSafeSchemaName(schemaName);
 
-      // Run migrations for the new schema
-      // Note: This requires prisma migrate deploy with schema context
-      this.logger.log(`✅ Created schema: ${schemaName}`);
+    try {
+      await this.$executeRawUnsafe(`CREATE SCHEMA IF NOT EXISTS "${safeSchema}"`);
+      this.logger.log(`✅ Created schema: ${safeSchema}`);
     } catch (error) {
-      this.logger.error(`❌ Failed to create schema: ${schemaName}`, error);
+      this.logger.error(`❌ Failed to create schema: ${safeSchema}`, error);
       throw error;
     }
   }
@@ -74,16 +70,27 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
    * Drop a campaign schema (use with caution!)
    */
   async dropCampaignSchema(schemaName: string): Promise<void> {
-    if (schemaName === 'public') {
+    const safeSchema = this.assertSafeSchemaName(schemaName);
+
+    if (safeSchema === 'public') {
       throw new Error('Cannot drop public schema');
     }
 
     try {
-      await this.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
-      this.logger.log(`✅ Dropped schema: ${schemaName}`);
+      await this.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${safeSchema}" CASCADE`);
+      this.logger.log(`✅ Dropped schema: ${safeSchema}`);
     } catch (error) {
-      this.logger.error(`❌ Failed to drop schema: ${schemaName}`, error);
+      this.logger.error(`❌ Failed to drop schema: ${safeSchema}`, error);
       throw error;
     }
+  }
+
+  /** Impide inyección por nombre de schema en sentencias DDL. */
+  private assertSafeSchemaName(schemaName: string): string {
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(schemaName)) {
+      throw new Error(`Invalid schema name: ${schemaName}`);
+    }
+
+    return schemaName;
   }
 }

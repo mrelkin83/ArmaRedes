@@ -1,5 +1,7 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/database/prisma/prisma.service';
+import { TenantSchemaService } from '@/database/prisma/tenant-schema.service';
 import { SchemaManagerService } from './schema-manager.service';
 import { CreateCampaignDto, UpdateCampaignDto } from './dto';
 import { Campaign, CampaignStatus } from '@prisma/client';
@@ -9,6 +11,7 @@ export class CampaignsService {
   constructor(
     private prisma: PrismaService,
     private schemaManager: SchemaManagerService,
+    private tenantSchema: TenantSchemaService,
   ) {}
 
   /**
@@ -26,36 +29,30 @@ export class CampaignsService {
       throw new NotFoundException('Organization not found or inactive');
     }
 
-    // Create campaign record
-    const campaign = await this.prisma.campaign.create({
+    // Los datos de tenant viven en el schema al que apunta la conexión de
+    // Prisma (ver TenantSchemaService). Antes se creaba un schema
+    // `campaign_<id>` vacío -sin tablas- y todas las consultas SQL crudas
+    // contra él fallaban con 42P01.
+    const schemaName = await this.tenantSchema.getDefaultSchema();
+
+    // `schemaName` es @unique: la primera campaña lo reclama y el resto queda
+    // con una marca propia que el resolver traduce al schema real.
+    const existing = await this.prisma.campaign.findUnique({
+      where: { schemaName },
+      select: { id: true },
+    });
+
+    return this.prisma.campaign.create({
       data: {
         ...campaignData,
         organizationId,
-        schemaName: '', // Will be updated after schema creation
+        schemaName: existing
+          ? `tenant_${randomUUID().replace(/-/g, '')}`
+          : schemaName,
         status: campaignData.status || CampaignStatus.DRAFT,
       },
+      include: { organization: true },
     });
-
-    // Generate schema name and update campaign
-    const schemaName = `campaign_${campaign.id}`;
-
-    try {
-      // Create dedicated schema for this campaign
-      await this.schemaManager.createCampaignSchema(campaign.id);
-
-      // Update campaign with schema name
-      const updatedCampaign = await this.prisma.campaign.update({
-        where: { id: campaign.id },
-        data: { schemaName },
-        include: { organization: true },
-      });
-
-      return updatedCampaign;
-    } catch (error) {
-      // Rollback: delete campaign if schema creation fails
-      await this.prisma.campaign.delete({ where: { id: campaign.id } });
-      throw new ConflictException('Failed to create campaign schema');
-    }
   }
 
   /**

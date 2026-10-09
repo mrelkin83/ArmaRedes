@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '@/database/prisma/prisma.service';
+import { TenantSchemaService } from '@/database/prisma/tenant-schema.service';
 import { MessagingService } from './messaging.service';
 import { EventRemindersService } from '../events/reminders.service';
 
@@ -10,6 +12,7 @@ export class SchedulingService {
 
   constructor(
     private prisma: PrismaService,
+    private tenantSchema: TenantSchemaService,
     private messagingService: MessagingService,
     private eventRemindersService: EventRemindersService,
   ) {}
@@ -51,22 +54,28 @@ export class SchedulingService {
     try {
       const campaigns = await this.prisma.campaign.findMany({
         where: { status: 'ACTIVE' },
-        select: { id: true, schemaName: true },
+        select: { id: true },
       });
 
       for (const campaign of campaigns) {
         try {
-          // Get users who want daily summaries
-          const users = await this.prisma.$queryRawUnsafe(`
-            SELECT id, email, "fullName"
-            FROM "${campaign.schemaName}"."users"
-            WHERE preferences->>'dailySummary' = 'true'
-              AND email IS NOT NULL
-          `) as any[];
+          const schema = await this.tenantSchema.getSchemaName(campaign.id);
+
+          // Usuarios con notificaciones de actividad habilitadas.
+          // Antes se filtraba por users.preferences, columna inexistente.
+          const users = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+            SELECT u."id", u."email", u."fullName"
+            FROM ${Prisma.raw(`"${schema}"."users"`)} u
+            LEFT JOIN ${Prisma.raw(`"${schema}"."notification_preferences"`)} p
+              ON p."userId" = u."id"
+            WHERE u."email" IS NOT NULL
+              AND u."status" = 'ACTIVE'
+              AND COALESCE(p."activities", true) = true
+          `);
 
           for (const user of users) {
             // Get user's activity stats for today
-            const stats = await this.getUserDailyStats(campaign.schemaName, user.id);
+            const stats = await this.getUserDailyStats(schema, user.id);
 
             if (stats.activitiesCompleted > 0 || stats.pointsEarned > 0) {
               await this.messagingService.sendNotification(
@@ -102,14 +111,16 @@ export class SchedulingService {
     try {
       const campaigns = await this.prisma.campaign.findMany({
         where: { status: 'ACTIVE' },
-        select: { id: true, schemaName: true },
+        select: { id: true },
       });
 
       for (const campaign of campaigns) {
         try {
+          const schema = await this.tenantSchema.getSchemaName(campaign.id);
+
           // Delete notifications older than 90 days
-          const result = await this.prisma.$executeRawUnsafe(`
-            DELETE FROM "${campaign.schemaName}"."notifications"
+          await this.prisma.$executeRaw(Prisma.sql`
+            DELETE FROM ${Prisma.raw(`"${schema}"."notifications"`)}
             WHERE "createdAt" < NOW() - INTERVAL '90 days'
           `);
 
@@ -133,27 +144,34 @@ export class SchedulingService {
     try {
       const campaigns = await this.prisma.campaign.findMany({
         where: { status: 'ACTIVE' },
-        select: { id: true, schemaName: true, name: true },
+        select: { id: true, name: true },
       });
 
       for (const campaign of campaigns) {
         try {
-          // Get top 10 users
-          const topUsers = await this.prisma.$queryRawUnsafe(`
-            SELECT u."fullName", p.points, p.rank
-            FROM "${campaign.schemaName}"."user_points" p
-            INNER JOIN "${campaign.schemaName}"."users" u ON p."userId" = u.id
-            ORDER BY p.points DESC
+          const schema = await this.tenantSchema.getSchemaName(campaign.id);
+
+          // Los puntos viven en users.points; no existe tabla user_points.
+          const topUsers = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+            SELECT u."fullName", u."points", r."name" AS "rank"
+            FROM ${Prisma.raw(`"${schema}"."users"`)} u
+            LEFT JOIN ${Prisma.raw(`"${schema}"."ranks"`)} r
+              ON r."id" = u."currentRankId"
+            WHERE u."status" = 'ACTIVE'
+            ORDER BY u."points" DESC
             LIMIT 10
-          `) as any[];
+          `);
 
           // Get all users who want leaderboard updates
-          const users = await this.prisma.$queryRawUnsafe(`
-            SELECT id, email, "fullName"
-            FROM "${campaign.schemaName}"."users"
-            WHERE preferences->>'gamificationUpdates' = 'true'
-              AND email IS NOT NULL
-          `) as any[];
+          const users = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+            SELECT u."id", u."email", u."fullName"
+            FROM ${Prisma.raw(`"${schema}"."users"`)} u
+            LEFT JOIN ${Prisma.raw(`"${schema}"."notification_preferences"`)} p
+              ON p."userId" = u."id"
+            WHERE u."email" IS NOT NULL
+              AND u."status" = 'ACTIVE'
+              AND COALESCE(p."gamification", true) = true
+          `);
 
           const leaderboardText = topUsers
             .map((u, i) => `${i + 1}. ${u.fullName} - ${u.points} puntos`)
@@ -192,19 +210,22 @@ export class SchedulingService {
     try {
       const campaigns = await this.prisma.campaign.findMany({
         where: { status: 'ACTIVE' },
-        select: { id: true, schemaName: true },
+        select: { id: true },
       });
 
       for (const campaign of campaigns) {
         try {
-          // Find users who haven't logged in for 7 days
-          const inactiveUsers = await this.prisma.$queryRawUnsafe(`
-            SELECT id, email, "fullName", "lastLoginAt"
-            FROM "${campaign.schemaName}"."users"
-            WHERE "lastLoginAt" < NOW() - INTERVAL '7 days'
-              AND "lastLoginAt" > NOW() - INTERVAL '14 days'
-              AND email IS NOT NULL
-          `) as any[];
+          const schema = await this.tenantSchema.getSchemaName(campaign.id);
+
+          // La columna de última actividad es lastActiveAt (no lastLoginAt).
+          const inactiveUsers = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+            SELECT u."id", u."email", u."fullName", u."lastActiveAt"
+            FROM ${Prisma.raw(`"${schema}"."users"`)} u
+            WHERE u."lastActiveAt" < NOW() - INTERVAL '7 days'
+              AND u."lastActiveAt" > NOW() - INTERVAL '14 days'
+              AND u."email" IS NOT NULL
+              AND u."status" = 'ACTIVE'
+          `);
 
           for (const user of inactiveUsers) {
             await this.messagingService.sendNotification(
@@ -213,7 +234,7 @@ export class SchedulingService {
               'system',
               {
                 title: '¡Te extrañamos!',
-                body: `Hace ${this.getDaysSince(user.lastLoginAt)} días que no te vemos. Hay nuevas actividades esperándote. ¡Vuelve y sigue sumando puntos!`,
+                body: `Hace ${this.getDaysSince(user.lastActiveAt)} días que no te vemos. Hay nuevas actividades esperándote. ¡Vuelve y sigue sumando puntos!`,
               },
             );
           }
@@ -233,17 +254,23 @@ export class SchedulingService {
    */
   private async getUserDailyStats(schema: string, userId: string): Promise<any> {
     try {
-      const result = await this.prisma.$queryRawUnsafe(`
+      const result = await this.prisma.$queryRaw<any[]>(Prisma.sql`
         SELECT
-          COUNT(*) as "activitiesCompleted",
-          COALESCE(SUM(points), 0) as "pointsEarned"
-        FROM "${schema}"."activities"
-        WHERE "userId" = $1
-          AND status = 'APPROVED'
+          COUNT(*) AS "activitiesCompleted",
+          COALESCE(SUM("points"), 0) AS "pointsEarned"
+        FROM ${Prisma.raw(`"${schema}"."activities"`)}
+        WHERE "userId" = ${userId}
+          AND "status" = 'APPROVED'
           AND DATE("createdAt") = CURRENT_DATE
-      `, userId) as any[];
+      `);
 
-      return result[0] || { activitiesCompleted: 0, pointsEarned: 0 };
+      const row = result[0];
+
+      // COUNT/SUM llegan como BigInt y romperían la serialización JSON.
+      return {
+        activitiesCompleted: Number(row?.activitiesCompleted ?? 0),
+        pointsEarned: Number(row?.pointsEarned ?? 0),
+      };
     } catch (error: any) {
       this.logger.error(`Failed to get daily stats: ${error?.message}`);
       return { activitiesCompleted: 0, pointsEarned: 0 };

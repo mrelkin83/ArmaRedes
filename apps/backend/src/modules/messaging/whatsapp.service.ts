@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from 'crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Message, MessageResult, WhatsAppTemplate } from './interfaces/message.interface';
@@ -151,11 +152,40 @@ export class WhatsAppService {
   }
 
   /**
-   * Verify webhook signature (for incoming messages)
+   * Verifica la firma `X-Hub-Signature-256` de un webhook entrante.
+   *
+   * Antes devolvía `true` siempre, de modo que cualquiera podía suplantar a
+   * Meta y enviar eventos falsos al sistema.
+   *
+   * @param signature Cabecera recibida, con formato `sha256=<hex>`.
+   * @param body Cuerpo crudo de la petición (sin re-serializar).
    */
   verifyWebhookSignature(signature: string, body: string): boolean {
-    // Implementation for webhook verification
-    // This would use crypto to verify the signature
-    return true; // Placeholder
+    const appSecret = this.configService.get<string>('WHATSAPP_APP_SECRET', '');
+
+    if (!appSecret) {
+      this.logger.error(
+        'WHATSAPP_APP_SECRET no configurado: se rechaza el webhook.',
+      );
+      return false;
+    }
+
+    if (!signature || !body) {
+      return false;
+    }
+
+    const expected =
+      'sha256=' +
+      createHmac('sha256', appSecret).update(body, 'utf8').digest('hex');
+
+    const received = Buffer.from(signature);
+    const computed = Buffer.from(expected);
+
+    // Longitudes distintas harían fallar timingSafeEqual con una excepción.
+    if (received.length !== computed.length) {
+      return false;
+    }
+
+    return timingSafeEqual(received, computed);
   }
 }

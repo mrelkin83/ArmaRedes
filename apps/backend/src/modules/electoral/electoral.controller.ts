@@ -15,53 +15,10 @@ export class ElectoralController {
     private readonly extendedService: ElectoralExtendedService,
   ) {}
 
-  @Post('posts')
-  @ApiOperation({ summary: 'Crear casilla electoral' })
-  createPost(@Body() createDto: CreateElectoralPostDto) {
-    return this.electoralService.createPost(createDto);
-  }
-
-  @Get('posts')
-  @ApiOperation({ summary: 'Listar casillas electorales' })
-  findAllPosts(@Query('territoryId') territoryId?: string) {
-    return this.electoralService.findAllPosts(territoryId);
-  }
-
-  @Get('posts/:id')
-  @ApiOperation({ summary: 'Obtener casilla electoral' })
-  findOnePost(@Param('id') id: string) {
-    return this.electoralService.findOnePost(id);
-  }
-
-  @Patch('posts/:id')
-  @ApiOperation({ summary: 'Actualizar casilla electoral' })
-  updatePost(@Param('id') id: string, @Body() updateDto: UpdateElectoralPostDto) {
-    return this.electoralService.updatePost(id, updateDto);
-  }
-
-  @Delete('posts/:id')
-  @ApiOperation({ summary: 'Eliminar casilla electoral' })
-  removePost(@Param('id') id: string) {
-    return this.electoralService.removePost(id);
-  }
-
-  @Post('witnesses')
-  @ApiOperation({ summary: 'Asignar testigo electoral' })
-  createWitness(@Body() createDto: CreateWitnessDto) {
-    return this.electoralService.createWitness(createDto);
-  }
-
-  @Get('witnesses')
-  @ApiOperation({ summary: 'Listar testigos electorales' })
-  findAllWitnesses(@Query('postId') postId?: string) {
-    return this.electoralService.findAllWitnesses(postId);
-  }
-
-  @Delete('witnesses/:id')
-  @ApiOperation({ summary: 'Remover testigo electoral' })
-  removeWitness(@Param('id') id: string) {
-    return this.electoralService.removeWitness(id);
-  }
+  // Los endpoints de mesas y testigos viven ahora en VotingCentersController,
+  // que implementa el contrato (centro de votación → mesa → testigo) que
+  // consume el frontend. Este controlador conserva la operación de jornada
+  // electoral: incidentes, check-in/out, tablero y exportación.
 
   @Post('incidents')
   @ApiOperation({ summary: 'Reportar incidente electoral' })
@@ -113,7 +70,7 @@ export class ElectoralController {
     return this.extendedService.getWitnessCheckInStatus(userId);
   }
 
-  @Post('results')
+  @Post('results/witness-report')
   @ApiOperation({ summary: 'Reportar resultados de votación' })
   @ApiResponse({ status: 201, description: 'Resultados reportados' })
   reportResults(@Request() req: any, @Body() resultsDto: ReportResultsDto) {

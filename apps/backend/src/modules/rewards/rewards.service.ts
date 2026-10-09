@@ -2,10 +2,11 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
-  ConflictException,
   Logger,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/database/prisma/prisma.service';
+import { TenantSchemaService } from '@/database/prisma/tenant-schema.service';
 import { CreateRewardDto, UpdateRewardDto, UpdateClaimDto } from './dto';
 import { ClaimStatus } from '@prisma/client';
 import { PointsService } from '../gamification/services/points.service';
@@ -16,121 +17,102 @@ export class RewardsService {
 
   constructor(
     private prisma: PrismaService,
+    private tenantSchema: TenantSchemaService,
     private pointsService: PointsService,
   ) {}
+
+  /** Referencias de tabla ya validadas para el tenant indicado. */
+  private async tables(campaignId: string) {
+    const schema = await this.tenantSchema.getSchemaName(campaignId);
+
+    return {
+      rewards: Prisma.raw(`"${schema}"."rewards"`),
+      claims: Prisma.raw(`"${schema}"."reward_claims"`),
+      users: Prisma.raw(`"${schema}"."users"`),
+      // Prisma envía los parámetros como text, así que los valores destinados
+      // a columnas enum necesitan conversión explícita. El tipo vive en el
+      // mismo schema que las tablas, por eso se cualifica.
+      rewardType: Prisma.raw(`"${schema}"."RewardType"`),
+      claimStatus: Prisma.raw(`"${schema}"."ClaimStatus"`),
+    };
+  }
 
   /**
    * Create a new reward
    */
   async create(campaignId: string, createRewardDto: CreateRewardDto) {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-    });
+    const { rewards, rewardType } = await this.tables(campaignId);
 
-    if (!campaign) {
-      throw new NotFoundException('Campaign not found');
-    }
-
-    const pointsCost = createRewardDto.pointsCost ?? null;
-    const inventory = createRewardDto.inventory ?? null;
-    const image = createRewardDto.image ?? null;
-    const isActive = createRewardDto.isActive ?? true;
-
-    const reward = await this.prisma.$queryRawUnsafe<any[]>(
-      `INSERT INTO "${campaign.schemaName}"."rewards" (
-        "id", "name", "description", "type", "pointsCost", "inventory", "image", "isActive", "createdAt", "updatedAt"
+    const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+      INSERT INTO ${rewards} (
+        "id", "name", "description", "type", "pointsCost", "inventory",
+        "image", "isActive", "createdAt", "updatedAt"
       ) VALUES (
-        gen_random_uuid(),
-        '${createRewardDto.name}',
-        '${createRewardDto.description}',
-        '${createRewardDto.type}',
-        ${pointsCost},
-        ${inventory},
-        ${image ? `'${image}'` : 'NULL'},
-        ${isActive},
+        gen_random_uuid()::text,
+        ${createRewardDto.name},
+        ${createRewardDto.description},
+        ${createRewardDto.type}::${rewardType},
+        ${createRewardDto.pointsCost ?? null},
+        ${createRewardDto.inventory ?? null},
+        ${createRewardDto.image ?? null},
+        ${createRewardDto.isActive ?? true},
         NOW(),
         NOW()
       )
-      RETURNING *`
-    );
+      RETURNING *
+    `);
 
-    return reward[0];
+    return rows[0];
   }
 
   /**
    * Find all rewards
    */
   async findAll(campaignId: string, includeInactive: boolean = false) {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-    });
+    const { rewards } = await this.tables(campaignId);
 
-    if (!campaign) {
-      throw new NotFoundException('Campaign not found');
-    }
-
-    const whereClause = includeInactive ? '' : 'WHERE "isActive" = true';
-
-    const rewards = await this.prisma.$queryRawUnsafe<any[]>(
-      `SELECT * FROM "${campaign.schemaName}"."rewards" ${whereClause} ORDER BY "createdAt" DESC`
-    );
-
-    return rewards;
+    return this.prisma.$queryRaw<any[]>(Prisma.sql`
+      SELECT * FROM ${rewards}
+      WHERE ${includeInactive ? Prisma.sql`TRUE` : Prisma.sql`"isActive" = true`}
+      ORDER BY "createdAt" DESC
+    `);
   }
 
   /**
    * Find available rewards for a user (sufficient points + inventory available)
    */
   async findAvailable(campaignId: string, userId: string) {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-    });
+    const { rewards, users } = await this.tables(campaignId);
 
-    if (!campaign) {
-      throw new NotFoundException('Campaign not found');
-    }
+    const userRows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+      SELECT "points" FROM ${users} WHERE "id" = ${userId} LIMIT 1
+    `);
 
-    // Get user points
-    const users = await this.prisma.$queryRawUnsafe<any[]>(
-      `SELECT "points" FROM "${campaign.schemaName}"."users" WHERE "id" = '${userId}' LIMIT 1`
-    );
-
-    const user = users[0];
+    const user = userRows[0];
     if (!user) {
       throw new NotFoundException('User not found');
     }
 
-    const userPoints = user.points;
-
-    // Get available rewards
-    const rewards = await this.prisma.$queryRawUnsafe<any[]>(
-      `SELECT * FROM "${campaign.schemaName}"."rewards"
-       WHERE "isActive" = true
-       AND ("pointsCost" IS NULL OR "pointsCost" <= ${userPoints})
-       AND ("inventory" IS NULL OR "inventory" > 0)
-       ORDER BY "pointsCost" ASC NULLS FIRST`
-    );
-
-    return rewards;
+    return this.prisma.$queryRaw<any[]>(Prisma.sql`
+      SELECT * FROM ${rewards}
+      WHERE "isActive" = true
+        AND ("pointsCost" IS NULL OR "pointsCost" <= ${user.points})
+        AND ("inventory" IS NULL OR "inventory" > 0)
+      ORDER BY "pointsCost" ASC NULLS FIRST
+    `);
   }
 
   /**
    * Find one reward by ID
    */
   async findOne(campaignId: string, rewardId: string) {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-    });
+    const { rewards } = await this.tables(campaignId);
 
-    if (!campaign) {
-      throw new NotFoundException('Campaign not found');
-    }
+    const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+      SELECT * FROM ${rewards} WHERE "id" = ${rewardId} LIMIT 1
+    `);
 
-    const rewards = await this.prisma.$queryRawUnsafe<any[]>(
-      `SELECT * FROM "${campaign.schemaName}"."rewards" WHERE "id" = '${rewardId}' LIMIT 1`
-    );
-
-    const reward = rewards[0];
+    const reward = rows[0];
     if (!reward) {
       throw new NotFoundException('Reward not found');
     }
@@ -141,38 +123,51 @@ export class RewardsService {
   /**
    * Update a reward
    */
-  async update(campaignId: string, rewardId: string, updateRewardDto: UpdateRewardDto) {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-    });
+  async update(
+    campaignId: string,
+    rewardId: string,
+    updateRewardDto: UpdateRewardDto,
+  ) {
+    const { rewards, rewardType } = await this.tables(campaignId);
 
-    if (!campaign) {
-      throw new NotFoundException('Campaign not found');
+    const updates: Prisma.Sql[] = [];
+
+    if (updateRewardDto.name !== undefined) {
+      updates.push(Prisma.sql`"name" = ${updateRewardDto.name}`);
+    }
+    if (updateRewardDto.description !== undefined) {
+      updates.push(Prisma.sql`"description" = ${updateRewardDto.description}`);
+    }
+    if (updateRewardDto.type !== undefined) {
+      updates.push(Prisma.sql`"type" = ${updateRewardDto.type}::${rewardType}`);
+    }
+    if (updateRewardDto.pointsCost !== undefined) {
+      updates.push(Prisma.sql`"pointsCost" = ${updateRewardDto.pointsCost}`);
+    }
+    if (updateRewardDto.inventory !== undefined) {
+      updates.push(Prisma.sql`"inventory" = ${updateRewardDto.inventory}`);
+    }
+    if (updateRewardDto.image !== undefined) {
+      updates.push(Prisma.sql`"image" = ${updateRewardDto.image ?? null}`);
+    }
+    if (updateRewardDto.isActive !== undefined) {
+      updates.push(Prisma.sql`"isActive" = ${updateRewardDto.isActive}`);
     }
 
-    // Build update fields
-    const updates: string[] = [];
-    if (updateRewardDto.name !== undefined) updates.push(`"name" = '${updateRewardDto.name}'`);
-    if (updateRewardDto.description !== undefined) updates.push(`"description" = '${updateRewardDto.description}'`);
-    if (updateRewardDto.type !== undefined) updates.push(`"type" = '${updateRewardDto.type}'`);
-    if (updateRewardDto.pointsCost !== undefined) updates.push(`"pointsCost" = ${updateRewardDto.pointsCost}`);
-    if (updateRewardDto.inventory !== undefined) updates.push(`"inventory" = ${updateRewardDto.inventory}`);
-    if (updateRewardDto.image !== undefined) updates.push(`"image" = '${updateRewardDto.image}'`);
-    if (updateRewardDto.isActive !== undefined) updates.push(`"isActive" = ${updateRewardDto.isActive}`);
-    updates.push(`"updatedAt" = NOW()`);
-
-    if (updates.length === 1) {
+    if (updates.length === 0) {
       return this.findOne(campaignId, rewardId);
     }
 
-    const rewards = await this.prisma.$queryRawUnsafe<any[]>(
-      `UPDATE "${campaign.schemaName}"."rewards"
-       SET ${updates.join(', ')}
-       WHERE "id" = '${rewardId}'
-       RETURNING *`
-    );
+    updates.push(Prisma.sql`"updatedAt" = NOW()`);
 
-    const reward = rewards[0];
+    const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+      UPDATE ${rewards}
+      SET ${Prisma.join(updates, ', ')}
+      WHERE "id" = ${rewardId}
+      RETURNING *
+    `);
+
+    const reward = rows[0];
     if (!reward) {
       throw new NotFoundException('Reward not found');
     }
@@ -188,141 +183,169 @@ export class RewardsService {
   }
 
   /**
-   * Claim a reward
+   * Claim a reward.
+   *
+   * El descuento de inventario es condicional y atómico: si dos usuarios
+   * canjean la última unidad a la vez, sólo uno consigue actualizar la fila.
    */
   async claimReward(campaignId: string, userId: string, rewardId: string) {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-    });
+    const { rewards, claims, users, claimStatus } = await this.tables(campaignId);
 
-    if (!campaign) {
-      throw new NotFoundException('Campaign not found');
-    }
-
-    // Get reward
     const reward = await this.findOne(campaignId, rewardId);
 
     if (!reward.isActive) {
       throw new BadRequestException('Reward is not available');
     }
 
-    // Check inventory
     if (reward.inventory !== null && reward.inventory <= 0) {
       throw new BadRequestException('Reward is out of stock');
     }
 
-    // Get user points
-    const users = await this.prisma.$queryRawUnsafe<any[]>(
-      `SELECT "points", "fullName" FROM "${campaign.schemaName}"."users" WHERE "id" = '${userId}' LIMIT 1`
-    );
+    const userRows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+      SELECT "points", "fullName" FROM ${users} WHERE "id" = ${userId} LIMIT 1
+    `);
 
-    const user = users[0];
+    const user = userRows[0];
     if (!user) {
       throw new NotFoundException('User not found');
     }
 
-    // Check if user has enough points
     if (reward.pointsCost !== null && user.points < reward.pointsCost) {
       throw new BadRequestException('Insufficient points');
     }
 
-    // Deduct points if reward has cost
-    if (reward.pointsCost !== null && reward.pointsCost > 0) {
-      await this.pointsService.deductPoints(
-        userId,
-        reward.pointsCost,
-        'REWARD_CLAIM',
-        `Canje de premio: ${reward.name}`,
-      );
-    }
-
-    // Decrease inventory if applicable
+    // Reserva de inventario antes de tocar los puntos: si falla, el usuario no
+    // pierde nada.
     if (reward.inventory !== null) {
-      await this.prisma.$executeRawUnsafe(
-        `UPDATE "${campaign.schemaName}"."rewards"
-         SET "inventory" = "inventory" - 1, "updatedAt" = NOW()
-         WHERE "id" = '${rewardId}'`
-      );
+      const reserved = await this.prisma.$executeRaw(Prisma.sql`
+        UPDATE ${rewards}
+        SET "inventory" = "inventory" - 1, "updatedAt" = NOW()
+        WHERE "id" = ${rewardId} AND "inventory" > 0
+      `);
+
+      if (reserved === 0) {
+        throw new BadRequestException('Reward is out of stock');
+      }
     }
 
-    // Create claim record
-    const claims = await this.prisma.$queryRawUnsafe<any[]>(
-      `INSERT INTO "${campaign.schemaName}"."reward_claims" (
-        "id", "userId", "rewardId", "status", "claimedAt"
-      ) VALUES (
-        gen_random_uuid(), '${userId}', '${rewardId}', 'PENDING', NOW()
-      )
-      RETURNING *`
-    );
+    try {
+      if (reward.pointsCost !== null && reward.pointsCost > 0) {
+        await this.pointsService.deductPoints(
+          userId,
+          reward.pointsCost,
+          'REWARD_CLAIM',
+          `Canje de premio: ${reward.name}`,
+        );
+      }
 
-    const claim = claims[0];
+      const claimRows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+        INSERT INTO ${claims} ("id", "userId", "rewardId", "status", "claimedAt")
+        VALUES (gen_random_uuid()::text, ${userId}, ${rewardId}, 'PENDING'::${claimStatus}, NOW())
+        RETURNING *
+      `);
 
-    this.logger.log(`User ${user.fullName} claimed reward ${reward.name}`);
+      this.logger.log(`User ${user.fullName} claimed reward ${reward.name}`);
 
-    return {
-      ...claim,
-      reward,
-    };
+      return { ...claimRows[0], reward };
+    } catch (error) {
+      // Compensación: devolver la unidad reservada.
+      if (reward.inventory !== null) {
+        await this.prisma
+          .$executeRaw(Prisma.sql`
+            UPDATE ${rewards}
+            SET "inventory" = "inventory" + 1, "updatedAt" = NOW()
+            WHERE "id" = ${rewardId}
+          `)
+          .catch((rollbackError) =>
+            this.logger.error(
+              `No se pudo devolver el inventario de ${rewardId}`,
+              rollbackError,
+            ),
+          );
+      }
+
+      throw error;
+    }
   }
 
   /**
    * Get user's claims
    */
   async getMyClaims(campaignId: string, userId: string) {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-    });
+    const { claims, rewards, claimStatus } = await this.tables(campaignId);
 
-    if (!campaign) {
-      throw new NotFoundException('Campaign not found');
-    }
-
-    const claims = await this.prisma.$queryRawUnsafe<any[]>(
-      `SELECT
+    return this.prisma.$queryRaw<any[]>(Prisma.sql`
+      SELECT
         c.*,
         r."name" as "rewardName",
         r."description" as "rewardDescription",
         r."type" as "rewardType",
         r."image" as "rewardImage"
-       FROM "${campaign.schemaName}"."reward_claims" c
-       JOIN "${campaign.schemaName}"."rewards" r ON c."rewardId" = r."id"
-       WHERE c."userId" = '${userId}'
-       ORDER BY c."claimedAt" DESC`
-    );
-
-    return claims;
+      FROM ${claims} c
+      JOIN ${rewards} r ON c."rewardId" = r."id"
+      WHERE c."userId" = ${userId}
+      ORDER BY c."claimedAt" DESC
+    `);
   }
 
   /**
    * Get all claims (admin)
    */
   async getAllClaims(campaignId: string, status?: ClaimStatus) {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-    });
+    const { claims, rewards, users, claimStatus } = await this.tables(campaignId);
 
-    if (!campaign) {
-      throw new NotFoundException('Campaign not found');
-    }
-
-    const whereClause = status ? `WHERE c."status" = '${status}'` : '';
-
-    const claims = await this.prisma.$queryRawUnsafe<any[]>(
-      `SELECT
+    return this.prisma.$queryRaw<any[]>(Prisma.sql`
+      SELECT
         c.*,
         r."name" as "rewardName",
         r."description" as "rewardDescription",
         r."type" as "rewardType",
         u."fullName" as "userName",
         u."email" as "userEmail"
-       FROM "${campaign.schemaName}"."reward_claims" c
-       JOIN "${campaign.schemaName}"."rewards" r ON c."rewardId" = r."id"
-       JOIN "${campaign.schemaName}"."users" u ON c."userId" = u."id"
-       ${whereClause}
-       ORDER BY c."claimedAt" DESC`
-    );
+      FROM ${claims} c
+      JOIN ${rewards} r ON c."rewardId" = r."id"
+      JOIN ${users} u ON c."userId" = u."id"
+      WHERE ${
+        status
+          ? Prisma.sql`c."status" = ${status}::${claimStatus}`
+          : Prisma.sql`TRUE`
+      }
+      ORDER BY c."claimedAt" DESC
+    `);
+  }
 
-    return claims;
+  /**
+   * Resumen de premios y canjes que consume la página de premios.
+   */
+  async getStats(campaignId: string) {
+    const { rewards, claims } = await this.tables(campaignId);
+
+    const [rewardRows, claimRows] = await Promise.all([
+      this.prisma.$queryRaw<any[]>(Prisma.sql`
+        SELECT COUNT(*) FILTER (WHERE "isActive" = true) AS "totalRewards"
+        FROM ${rewards}
+      `),
+      this.prisma.$queryRaw<any[]>(Prisma.sql`
+        SELECT
+          COUNT(*) AS "totalClaims",
+          COUNT(*) FILTER (WHERE c."status" = 'PENDING') AS "pendingClaims",
+          COALESCE(SUM(r."pointsCost"), 0) AS "totalPointsClaimed"
+        FROM ${claims} c
+        JOIN ${rewards} r ON r."id" = c."rewardId"
+      `),
+    ]);
+
+    const toNumber = (value: unknown) => {
+      const parsed = Number(value ?? 0);
+      return Number.isFinite(parsed) ? parsed : 0;
+    };
+
+    return {
+      totalRewards: toNumber(rewardRows[0]?.totalRewards),
+      totalClaims: toNumber(claimRows[0]?.totalClaims),
+      pendingClaims: toNumber(claimRows[0]?.pendingClaims),
+      totalPointsClaimed: toNumber(claimRows[0]?.totalPointsClaimed),
+    };
   }
 
   /**
@@ -333,52 +356,48 @@ export class RewardsService {
     claimId: string,
     updateClaimDto: UpdateClaimDto,
   ) {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-    });
+    const { claims, rewards, claimStatus } = await this.tables(campaignId);
 
-    if (!campaign) {
-      throw new NotFoundException('Campaign not found');
-    }
+    const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+      UPDATE ${claims}
+      SET "status" = ${updateClaimDto.status}::${claimStatus}
+        ${
+          updateClaimDto.status === ClaimStatus.DELIVERED
+            ? Prisma.sql`, "deliveredAt" = NOW()`
+            : Prisma.empty
+        }
+      WHERE "id" = ${claimId}
+      RETURNING *
+    `);
 
-    const deliveredAt = updateClaimDto.status === 'DELIVERED' ? ', "deliveredAt" = NOW()' : '';
-
-    const claims = await this.prisma.$queryRawUnsafe<any[]>(
-      `UPDATE "${campaign.schemaName}"."reward_claims"
-       SET "status" = '${updateClaimDto.status}'${deliveredAt}
-       WHERE "id" = '${claimId}'
-       RETURNING *`
-    );
-
-    const claim = claims[0];
+    const claim = rows[0];
     if (!claim) {
       throw new NotFoundException('Claim not found');
     }
 
-    // If rejected, refund points
-    if (updateClaimDto.status === 'REJECTED') {
-      const rewards = await this.prisma.$queryRawUnsafe<any[]>(
-        `SELECT * FROM "${campaign.schemaName}"."rewards" WHERE "id" = '${claim.rewardId}' LIMIT 1`
-      );
-      const reward = rewards[0];
+    // Al rechazar se devuelven puntos e inventario.
+    if (updateClaimDto.status === ClaimStatus.REJECTED) {
+      const rewardRows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+        SELECT * FROM ${rewards} WHERE "id" = ${claim.rewardId} LIMIT 1
+      `);
+
+      const reward = rewardRows[0];
 
       if (reward && reward.pointsCost !== null && reward.pointsCost > 0) {
         await this.pointsService.awardPoints(
-          campaignId,
           claim.userId,
           reward.pointsCost,
           'REWARD_REFUND',
           `Reembolso de premio rechazado: ${reward.name}`,
         );
+      }
 
-        // Restore inventory
-        if (reward.inventory !== null) {
-          await this.prisma.$executeRawUnsafe(
-            `UPDATE "${campaign.schemaName}"."rewards"
-             SET "inventory" = "inventory" + 1, "updatedAt" = NOW()
-             WHERE "id" = '${reward.id}'`
-          );
-        }
+      if (reward && reward.inventory !== null) {
+        await this.prisma.$executeRaw(Prisma.sql`
+          UPDATE ${rewards}
+          SET "inventory" = "inventory" + 1, "updatedAt" = NOW()
+          WHERE "id" = ${reward.id}
+        `);
       }
     }
 

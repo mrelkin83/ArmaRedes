@@ -1,5 +1,7 @@
 import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/database/prisma/prisma.service';
+import { TenantSchemaService } from '@/database/prisma/tenant-schema.service';
 import { CreateEventDto, UpdateEventDto, RsvpEventDto } from './dto';
 import { ActivitiesService } from '../activities/activities.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -11,6 +13,7 @@ export class EventsService {
 
   constructor(
     private prisma: PrismaService,
+    private tenantSchema: TenantSchemaService,
     private activitiesService: ActivitiesService,
     private notificationsService: NotificationsService,
   ) {}
@@ -19,34 +22,52 @@ export class EventsService {
     const schema = await this.getCampaignSchema(campaignId);
 
     const eventId = this.generateId();
-    const geoLocation = createDto.latitude && createDto.longitude
-      ? { lat: createDto.latitude, lng: createDto.longitude }
-      : null;
+    const geoLocation =
+      createDto.latitude !== undefined && createDto.longitude !== undefined
+        ? {
+            lat: createDto.latitude,
+            lng: createDto.longitude,
+            ...(createDto.address ? { address: createDto.address } : {}),
+          }
+        : createDto.address
+          ? { address: createDto.address }
+          : null;
 
-    await this.prisma.$executeRawUnsafe(`
-      INSERT INTO "${schema}"."events" (
+    // La tabla no tiene columnas address/requiresRsvp/imageUrl: la dirección
+    // viaja dentro de geoLocation y la imagen en "image"; requiresRsvp se
+    // guarda en metadata.
+    const metadata = {
+      ...(createDto.metadata ?? {}),
+      ...(createDto.requiresRsvp !== undefined
+        ? { requiresRsvp: createDto.requiresRsvp }
+        : {}),
+    };
+
+    await this.prisma.$executeRaw(Prisma.sql`
+      INSERT INTO ${Prisma.raw(`"${schema}"."events"`)} (
         id, title, description, type, "startDate", "endDate",
-        location, address, "geoLocation", "territoryId",
-        "maxAttendees", "requiresRsvp", "imageUrl",
-        "createdBy", metadata, "createdAt", "updatedAt"
+        location, "geoLocation", "territoryId",
+        "maxAttendees", image, "createdBy", metadata, "createdAt", "updatedAt"
       ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW(), NOW()
+        ${eventId}, ${createDto.title}, ${createDto.description ?? null},
+        ${createDto.type}::"EventType", ${new Date(createDto.startDate)},
+        ${new Date(createDto.endDate)}, ${createDto.location ?? null},
+        ${geoLocation ? JSON.stringify(geoLocation) : null}::jsonb,
+        ${createDto.territoryId ?? null}, ${createDto.maxAttendees ?? null},
+        ${createDto.imageUrl ?? null}, ${createdBy},
+        ${JSON.stringify(metadata)}::jsonb, NOW(), NOW()
       )
-    `, eventId, createDto.title, createDto.description, createDto.type,
-      createDto.startDate, createDto.endDate, createDto.location || null,
-      createDto.address || null, geoLocation ? JSON.stringify(geoLocation) : null,
-      createDto.territoryId || null, createDto.maxAttendees || null,
-      createDto.requiresRsvp ?? false, createDto.imageUrl || null,
-      createdBy, createDto.metadata ? JSON.stringify(createDto.metadata) : null
-    );
+    `);
 
     // Add organizers
-    if (createDto.organizerIds && createDto.organizerIds.length > 0) {
+    if (createDto.organizerIds?.length) {
       for (const organizerId of createDto.organizerIds) {
-        await this.prisma.$executeRawUnsafe(`
-          INSERT INTO "${schema}"."event_organizers" (id, "eventId", "userId", "createdAt")
-          VALUES ($1, $2, $3, NOW())
-        `, this.generateId(), eventId, organizerId);
+        await this.prisma.$executeRaw(Prisma.sql`
+          INSERT INTO ${Prisma.raw(`"${schema}"."event_organizers"`)}
+            (id, "eventId", "userId", "createdAt")
+          VALUES (${this.generateId()}, ${eventId}, ${organizerId}, NOW())
+          ON CONFLICT ("eventId", "userId") DO NOTHING
+        `);
       }
     }
 
@@ -68,7 +89,7 @@ export class EventsService {
     let paramIndex = 1;
 
     if (filters?.type) {
-      whereConditions.push(`type = $${paramIndex++}`);
+      whereConditions.push(`type = $${paramIndex++}::"EventType"`);
       params.push(filters.type);
     }
 
@@ -153,7 +174,8 @@ export class EventsService {
     }
 
     if (updateDto.type !== undefined) {
-      updates.push(`type = $${paramIndex++}`);
+      // Los parámetros llegan como text; las columnas enum requieren cast.
+      updates.push(`type = $${paramIndex++}::"EventType"`);
       params.push(updateDto.type);
     }
 
@@ -172,17 +194,18 @@ export class EventsService {
       params.push(updateDto.location);
     }
 
-    if (updateDto.address !== undefined) {
-      updates.push(`address = $${paramIndex++}`);
-      params.push(updateDto.address);
-    }
+    if (
+      updateDto.address !== undefined ||
+      updateDto.latitude !== undefined ||
+      updateDto.longitude !== undefined
+    ) {
+      const geoLocation: Record<string, any> = {};
+      if (updateDto.latitude !== undefined) geoLocation.lat = updateDto.latitude;
+      if (updateDto.longitude !== undefined) geoLocation.lng = updateDto.longitude;
+      if (updateDto.address !== undefined) geoLocation.address = updateDto.address;
 
-    if (updateDto.latitude !== undefined || updateDto.longitude !== undefined) {
-      const geoLocation = updateDto.latitude && updateDto.longitude
-        ? { lat: updateDto.latitude, lng: updateDto.longitude }
-        : null;
-      updates.push(`"geoLocation" = $${paramIndex++}`);
-      params.push(geoLocation ? JSON.stringify(geoLocation) : null);
+      updates.push(`"geoLocation" = $${paramIndex++}::jsonb`);
+      params.push(Object.keys(geoLocation).length ? JSON.stringify(geoLocation) : null);
     }
 
     if (updateDto.maxAttendees !== undefined) {
@@ -191,7 +214,7 @@ export class EventsService {
     }
 
     if (updateDto.imageUrl !== undefined) {
-      updates.push(`"imageUrl" = $${paramIndex++}`);
+      updates.push(`image = $${paramIndex++}`);
       params.push(updateDto.imageUrl);
     }
 
@@ -241,14 +264,14 @@ export class EventsService {
       // Update existing RSVP
       await this.prisma.$executeRawUnsafe(`
         UPDATE "${schema}"."event_rsvps"
-        SET status = $1, notes = $2, "updatedAt" = NOW()
+        SET status = $1::"RsvpStatus", notes = $2, "updatedAt" = NOW()
         WHERE "eventId" = $3 AND "userId" = $4
       `, rsvpDto.status, rsvpDto.notes || null, eventId, userId);
     } else {
       // Create new RSVP
       await this.prisma.$executeRawUnsafe(`
         INSERT INTO "${schema}"."event_rsvps" (id, "eventId", "userId", status, notes, "createdAt", "updatedAt")
-        VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
+        VALUES ($1, $2, $3, $4::"RsvpStatus", $5, NOW(), NOW())
       `, this.generateId(), eventId, userId, rsvpDto.status, rsvpDto.notes || null);
     }
 
@@ -319,7 +342,7 @@ export class EventsService {
     const schema = await this.getCampaignSchema(campaignId);
 
     const whereClause = status
-      ? `AND r.status = '${status}'`
+      ? `AND r.status = $2::"RsvpStatus"`
       : '';
 
     const attendees = await this.prisma.$queryRawUnsafe(`
@@ -330,7 +353,7 @@ export class EventsService {
       INNER JOIN "${schema}"."users" u ON r."userId" = u.id
       WHERE r."eventId" = $1 ${whereClause}
       ORDER BY r."createdAt" DESC
-    `, eventId);
+    `, ...(status ? [eventId, status] : [eventId]));
 
     return attendees;
   }
@@ -366,16 +389,7 @@ export class EventsService {
   }
 
   private async getCampaignSchema(campaignId: string): Promise<string> {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-      select: { schemaName: true },
-    });
-
-    if (!campaign) {
-      throw new NotFoundException('Campaign not found');
-    }
-
-    return campaign.schemaName;
+    return this.tenantSchema.getSchemaName(campaignId);
   }
 
   private generateId(): string {

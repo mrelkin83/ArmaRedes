@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '@/database/prisma/prisma.service';
+import { TenantSchemaService } from '@/database/prisma/tenant-schema.service';
 import { EventRemindersService } from '../events/reminders.service';
 import { GamificationService } from '../gamification/gamification.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -11,6 +13,7 @@ export class SchedulerService {
 
   constructor(
     private prisma: PrismaService,
+    private tenantSchema: TenantSchemaService,
     private eventRemindersService: EventRemindersService,
     private gamificationService: GamificationService,
     private notificationsService: NotificationsService,
@@ -259,27 +262,35 @@ export class SchedulerService {
   private async sendWitnessNotifications(campaignId: string, hoursBefore: number) {
     const schema = await this.getCampaignSchema(campaignId);
 
-    // Get witnesses with events in X hours
-    const witnesses = await this.prisma.$queryRawUnsafe(`
+    const t = (name: string) => Prisma.raw(`"${schema}"."${name}"`);
+
+    // Columnas reales del modelo: la asignación es `assignedAt`, la mesa es
+    // `postId` y el acuse de notificación se guarda en `metadata`
+    // (antes se consultaban `assignedDate`, `electoralPostId` y una columna
+    // dinámica `notified{N}h` que no existen).
+    const notifiedKey = `notified_${hoursBefore}h`;
+
+    const witnesses = await this.prisma.$queryRaw<any[]>(Prisma.sql`
       SELECT
-        w.id,
+        w."id",
         w."userId",
-        w."assignedDate",
-        w.type,
-        ep.name as "postName",
-        vc.name as "centerName",
+        w."assignedAt",
+        w."type",
+        ep."name" AS "postName",
+        vc."name" AS "centerName",
         u."fullName",
-        u.email,
-        u.phone
-      FROM "${schema}"."electoral_witnesses" w
-      INNER JOIN "${schema}"."electoral_posts" ep ON w."electoralPostId" = ep.id
-      INNER JOIN "${schema}"."voting_centers" vc ON ep."votingCenterId" = vc.id
-      INNER JOIN "${schema}"."users" u ON w."userId" = u.id
-      WHERE w.status = 'CONFIRMED'
-        AND w."assignedDate" BETWEEN NOW() + INTERVAL '${hoursBefore - 1} hours'
-        AND NOW() + INTERVAL '${hoursBefore} hours'
-        AND w."notified${hoursBefore}h" IS NOT TRUE
-    `) as any[];
+        u."email",
+        u."phone"
+      FROM ${t('electoral_witnesses')} w
+      LEFT JOIN ${t('electoral_posts')} ep ON w."postId" = ep."id"
+      LEFT JOIN ${t('voting_centers')} vc ON w."votingCenterId" = vc."id"
+      INNER JOIN ${t('users')} u ON w."userId" = u."id"
+      WHERE w."status" IN ('CONFIRMED', 'CONFIRMADO')
+        AND w."assignedAt" BETWEEN
+              NOW() + (${hoursBefore - 1} || ' hours')::interval
+          AND NOW() + (${hoursBefore} || ' hours')::interval
+        AND COALESCE((w."metadata" -> ${notifiedKey})::boolean, false) = false
+    `);
 
     this.logger.log(
       `Campaign ${campaignId}: Found ${witnesses.length} witnesses to notify (${hoursBefore}h before)`,
@@ -299,16 +310,18 @@ export class SchedulerService {
             witnessId: witness.id,
             centerName: witness.centerName,
             postName: witness.postName,
-            assignedDate: witness.assignedDate,
+            assignedDate: witness.assignedAt,
           },
         });
 
         // Mark as notified
-        await this.prisma.$executeRawUnsafe(`
-          UPDATE "${schema}"."electoral_witnesses"
-          SET "notified${hoursBefore}h" = true, "updatedAt" = NOW()
-          WHERE id = $1
-        `, witness.id);
+        await this.prisma.$executeRaw(Prisma.sql`
+          UPDATE ${t('electoral_witnesses')}
+          SET "metadata" = COALESCE("metadata", '{}'::jsonb)
+                || jsonb_build_object(${notifiedKey}, true),
+              "updatedAt" = NOW()
+          WHERE "id" = ${witness.id}
+        `);
 
         this.logger.log(`Witness ${witness.id} notified successfully`);
       } catch (error: any) {
@@ -445,15 +458,6 @@ export class SchedulerService {
    * Get campaign schema name
    */
   private async getCampaignSchema(campaignId: string): Promise<string> {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-      select: { schemaName: true },
-    });
-
-    if (!campaign) {
-      throw new Error('Campaign not found');
-    }
-
-    return campaign.schemaName;
+    return this.tenantSchema.getSchemaName(campaignId);
   }
 }

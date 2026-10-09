@@ -1,12 +1,15 @@
+import { readdirSync, readFileSync, existsSync } from 'fs';
+import { join } from 'path';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '@/database/prisma/prisma.service';
-import { exec } from 'child_process';
-import { promisify } from 'util';
-
-const execAsync = promisify(exec);
 
 /**
- * Manages dynamic schema creation for multi-tenant campaigns
+ * Manages dynamic schema creation for multi-tenant campaigns.
+ *
+ * El aprovisionamiento replica el DDL de las migraciones de Prisma dentro del
+ * schema destino. Antes esta clase reportaba éxito sin crear ninguna tabla, lo
+ * que dejaba schemas vacíos y hacía fallar toda consulta de tenant con
+ * `42P01 relation does not exist`.
  */
 @Injectable()
 export class SchemaManagerService {
@@ -15,17 +18,13 @@ export class SchemaManagerService {
   constructor(private prisma: PrismaService) {}
 
   /**
-   * Create a new schema for a campaign and run migrations
+   * Create a new schema for a campaign and provision its tables.
    */
   async createCampaignSchema(campaignId: string): Promise<void> {
     const schemaName = this.generateSchemaName(campaignId);
 
     try {
-      // Create the schema in PostgreSQL
       await this.prisma.createCampaignSchema(schemaName);
-
-      // Copy structure from template (we'll use Prisma migrations for this)
-      // In production, you'd run migrations against this specific schema
       await this.runMigrationsForSchema(schemaName);
 
       this.logger.log(`✅ Campaign schema created: ${schemaName}`);
@@ -54,32 +53,112 @@ export class SchemaManagerService {
    * Generate schema name from campaign ID
    */
   private generateSchemaName(campaignId: string): string {
-    return `campaign_${campaignId}`;
+    return `campaign_${campaignId.replace(/[^a-zA-Z0-9_]/g, '_')}`;
   }
 
   /**
-   * Run Prisma migrations for a specific schema
-   * Note: In production, this would use prisma migrate deploy with schema context
+   * Aplica el DDL de todas las migraciones dentro del schema indicado.
+   *
+   * Se ejecuta en una única transacción para que `SET search_path` afecte
+   * realmente a las sentencias siguientes: con `$executeRawUnsafe` sueltos,
+   * cada sentencia puede tomar una conexión distinta del pool y el
+   * `search_path` se pierde.
    */
   private async runMigrationsForSchema(schemaName: string): Promise<void> {
-    try {
-      // For now, we'll copy the structure using raw SQL
-      // In a real implementation, you'd use Prisma migrations with schema-specific deployment
+    const statements = this.loadMigrationStatements();
 
-      const createTablesSQL = `
-        -- This is a simplified version. In production, use Prisma migrations
-        SET search_path TO ${schemaName};
-
-        -- Tables will be created by Prisma migrations
-        -- For MVP, we can create them manually or use a template
-      `;
-
-      // await this.prisma.$executeRawUnsafe(createTablesSQL);
-
-      this.logger.log(`Migrations applied to schema: ${schemaName}`);
-    } catch (error) {
-      this.logger.error(`Failed to run migrations for schema: ${schemaName}`, error);
-      throw error;
+    if (statements.length === 0) {
+      throw new Error(
+        'No se encontraron migraciones para aprovisionar el schema. ' +
+          'Verifica que el directorio prisma/migrations esté disponible.',
+      );
     }
+
+    await this.prisma.$transaction([
+      this.prisma.$executeRawUnsafe(`SET LOCAL search_path TO "${schemaName}"`),
+      ...statements.map((statement) =>
+        this.prisma.$executeRawUnsafe(statement),
+      ),
+    ]);
+
+    this.logger.log(
+      `Migraciones aplicadas al schema ${schemaName} (${statements.length} sentencias)`,
+    );
+  }
+
+  /** Lee y ordena el SQL de `prisma/migrations`, dividido por sentencia. */
+  private loadMigrationStatements(): string[] {
+    const migrationsDir = join(process.cwd(), 'prisma', 'migrations');
+
+    if (!existsSync(migrationsDir)) {
+      return [];
+    }
+
+    const folders = readdirSync(migrationsDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+
+    const statements: string[] = [];
+
+    for (const folder of folders) {
+      const file = join(migrationsDir, folder, 'migration.sql');
+
+      if (!existsSync(file)) {
+        continue;
+      }
+
+      statements.push(...this.splitStatements(readFileSync(file, 'utf8')));
+    }
+
+    return statements;
+  }
+
+  /**
+   * Divide un script SQL en sentencias, ignorando comentarios de línea.
+   * Las migraciones generadas por Prisma son DDL plano (sin cuerpos de
+   * función), por lo que basta con separar por `;` fuera de literales.
+   */
+  private splitStatements(sql: string): string[] {
+    const withoutComments = sql
+      .split('\n')
+      .filter((line) => !line.trimStart().startsWith('--'))
+      .join('\n');
+
+    const statements: string[] = [];
+    let current = '';
+    let inString = false;
+
+    for (let i = 0; i < withoutComments.length; i++) {
+      const char = withoutComments[i];
+
+      if (char === "'") {
+        // '' escapa una comilla dentro de un literal
+        if (inString && withoutComments[i + 1] === "'") {
+          current += "''";
+          i++;
+          continue;
+        }
+        inString = !inString;
+      }
+
+      if (char === ';' && !inString) {
+        const statement = current.trim();
+        if (statement) {
+          statements.push(statement);
+        }
+        current = '';
+        continue;
+      }
+
+      current += char;
+    }
+
+    const tail = current.trim();
+    if (tail) {
+      statements.push(tail);
+    }
+
+    return statements;
   }
 }

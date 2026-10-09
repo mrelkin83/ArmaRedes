@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/database/prisma/prisma.service';
+import { TenantSchemaService } from '@/database/prisma/tenant-schema.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationChannel } from '../notifications/dto/create-notification.dto';
 
@@ -9,6 +11,7 @@ export class GamificationService {
 
   constructor(
     private prisma: PrismaService,
+    private tenantSchema: TenantSchemaService,
     private notificationsService: NotificationsService,
   ) {}
 
@@ -76,66 +79,60 @@ export class GamificationService {
     period: 'all' | 'daily' | 'weekly' | 'monthly' = 'all',
   ) {
     const schema = await this.getCampaignSchema(campaignId);
+    const t = (name: string) => Prisma.raw(`"${schema}"."${name}"`);
 
-    // Calculate date filter if period is specified
-    let dateFilter = '';
+    // Fecha de corte del periodo
+    let startDate: Date | null = null;
     if (period !== 'all') {
-      const now = new Date();
-      const startDate = new Date(now);
-
-      switch (period) {
-        case 'daily':
-          startDate.setDate(startDate.getDate() - 1);
-          break;
-        case 'weekly':
-          startDate.setDate(startDate.getDate() - 7);
-          break;
-        case 'monthly':
-          startDate.setMonth(startDate.getMonth() - 1);
-          break;
-      }
-
-      dateFilter = `AND pt."createdAt" >= '${startDate.toISOString()}'`;
+      startDate = new Date();
+      if (period === 'daily') startDate.setDate(startDate.getDate() - 1);
+      if (period === 'weekly') startDate.setDate(startDate.getDate() - 7);
+      if (period === 'monthly') startDate.setMonth(startDate.getMonth() - 1);
     }
 
-    // Territory filter
-    let territoryJoin = '';
-    let territoryFilter = '';
-    if (territoryId) {
-      territoryJoin = `INNER JOIN "${schema}"."user_territories" ut ON u.id = ut."userId"`;
-      territoryFilter = `AND ut."territoryId" = '${territoryId}'`;
-    }
+    // Filtros parametrizados: territoryId venía concatenado en el SQL.
+    const territoryJoin = territoryId
+      ? Prisma.sql`INNER JOIN ${t('user_territories')} ut ON u."id" = ut."userId"`
+      : Prisma.empty;
 
-    const query = `
+    const territoryFilter = territoryId
+      ? Prisma.sql`AND ut."territoryId" = ${territoryId}`
+      : Prisma.empty;
+
+    const periodFilter = startDate
+      ? Prisma.sql`AND pt."createdAt" >= ${startDate}`
+      : Prisma.empty;
+
+    const topUsers = await this.prisma.$queryRaw<any[]>(Prisma.sql`
       SELECT
-        u.id,
+        u."id",
         u."fullName",
-        u.email,
-        u.role,
-        u.points as "totalPoints",
-        COALESCE(SUM(CASE WHEN pt.amount > 0 ${dateFilter} THEN pt.amount ELSE 0 END), 0) as "periodPoints",
+        u."email",
+        u."role",
+        u."points" AS "totalPoints",
+        COALESCE(SUM(CASE WHEN pt."amount" > 0 ${periodFilter} THEN pt."amount" ELSE 0 END), 0) AS "periodPoints",
         u."totalActivities",
-        r.name as "rankName",
-        r.code as "rankCode",
-        r.color as "rankColor",
-        r.icon as "rankIcon"
-      FROM "${schema}"."users" u
+        r."name" AS "rankName",
+        r."code" AS "rankCode",
+        r."color" AS "rankColor",
+        r."icon" AS "rankIcon"
+      FROM ${t('users')} u
       ${territoryJoin}
-      LEFT JOIN "${schema}"."points_transactions" pt ON u.id = pt."userId"
-      LEFT JOIN "${schema}"."ranks" r ON u."rankId" = r.id
-      WHERE u.status = 'ACTIVE'
+      LEFT JOIN ${t('points_transactions')} pt ON u."id" = pt."userId"
+      LEFT JOIN ${t('ranks')} r ON u."currentRankId" = r."id"
+      WHERE u."status" = 'ACTIVE'
         ${territoryFilter}
-      GROUP BY u.id, u."fullName", u.email, u.role, u.points, u."totalActivities",
-               r.name, r.code, r.color, r.icon
-      ORDER BY ${period === 'all' ? 'u.points' : '"periodPoints"'} DESC
-      LIMIT $1
-    `;
-
-    const topUsers = await this.prisma.$queryRawUnsafe(query, limit) as any[];
+      GROUP BY u."id", u."fullName", u."email", u."role", u."points", u."totalActivities",
+               r."name", r."code", r."color", r."icon"
+      ORDER BY ${period === 'all' ? Prisma.sql`u."points"` : Prisma.sql`"periodPoints"`} DESC
+      LIMIT ${limit}
+    `);
 
     return topUsers.map((user, index) => ({
       position: index + 1,
       ...user,
+      totalPoints: Number(user.totalPoints ?? 0),
+      periodPoints: Number(user.periodPoints ?? 0),
     }));
   }
 
@@ -144,45 +141,44 @@ export class GamificationService {
    */
   async getUserRanking(campaignId: string, userId: string, territoryId?: string) {
     const schema = await this.getCampaignSchema(campaignId);
+    const t = (name: string) => Prisma.raw(`"${schema}"."${name}"`);
 
-    // Get user's points
-    const users = await this.prisma.$queryRawUnsafe(`
-      SELECT points FROM "${schema}"."users"
-      WHERE id = $1
-    `, userId) as any[];
+    const users = await this.prisma.$queryRaw<any[]>(Prisma.sql`
+      SELECT "points" FROM ${t('users')} WHERE "id" = ${userId}
+    `);
 
     if (!users || users.length === 0) {
       return null;
     }
 
-    const userPoints = users[0].points;
+    const userPoints = Number(users[0].points ?? 0);
 
-    // Territory filter
-    let territoryJoin = '';
-    let territoryFilter = '';
-    if (territoryId) {
-      territoryJoin = `INNER JOIN "${schema}"."user_territories" ut ON u."userId" = ut."userId"`;
-      territoryFilter = `AND ut."territoryId" = '${territoryId}'`;
-    }
+    const territoryJoin = territoryId
+      ? Prisma.sql`INNER JOIN ${t('user_territories')} ut ON u."id" = ut."userId"`
+      : Prisma.empty;
 
-    // Count users with more points
-    const result = await this.prisma.$queryRawUnsafe(`
+    const territoryFilter = territoryId
+      ? Prisma.sql`AND ut."territoryId" = ${territoryId}`
+      : Prisma.empty;
+
+    const result = await this.prisma.$queryRaw<any[]>(Prisma.sql`
       SELECT
-        COUNT(DISTINCT u.id) as "usersAbove",
-        (SELECT COUNT(DISTINCT id) FROM "${schema}"."users" WHERE status = 'ACTIVE') as "totalUsers"
-      FROM "${schema}"."users" u
+        COUNT(DISTINCT u."id") AS "usersAbove",
+        (SELECT COUNT(DISTINCT "id") FROM ${t('users')} WHERE "status" = 'ACTIVE') AS "totalUsers"
+      FROM ${t('users')} u
       ${territoryJoin}
-      WHERE u.status = 'ACTIVE'
-        AND u.points > $1
+      WHERE u."status" = 'ACTIVE'
+        AND u."points" > ${userPoints}
         ${territoryFilter}
-    `, userPoints) as any[];
+    `);
 
-    const { usersAbove, totalUsers } = result[0];
+    const usersAbove = Number(result[0]?.usersAbove ?? 0);
+    const totalUsers = Number(result[0]?.totalUsers ?? 0);
 
     return {
-      position: parseInt(usersAbove) + 1,
-      totalUsers: parseInt(totalUsers),
-      percentile: ((totalUsers - usersAbove) / totalUsers) * 100,
+      position: usersAbove + 1,
+      totalUsers,
+      percentile: totalUsers > 0 ? ((totalUsers - usersAbove) / totalUsers) * 100 : 0,
       points: userPoints,
     };
   }
@@ -311,15 +307,6 @@ export class GamificationService {
    * Get campaign schema name
    */
   private async getCampaignSchema(campaignId: string): Promise<string> {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-      select: { schemaName: true },
-    });
-
-    if (!campaign) {
-      throw new Error('Campaign not found');
-    }
-
-    return campaign.schemaName;
+    return this.tenantSchema.getSchemaName(campaignId);
   }
 }

@@ -173,6 +173,23 @@ enum WitnessStatus {
   CONFIRMED
   IN_POST
   COMPLETED
+  // Vocabulario usado por el módulo electoral del frontend
+  PENDIENTE
+  CONFIRMADO
+  RECHAZADO
+  ASISTIO
+  NO_ASISTIO
+}
+
+enum WitnessType {
+  MESA
+  MOVIL
+  REEMPLAZO
+}
+
+enum VotingCenterType {
+  URBANO
+  RURAL
 }
 
 enum IncidentSeverity {
@@ -408,6 +425,7 @@ model Territory {
   users          UserTerritory[]
   activities     Activity[]
   electoralPosts ElectoralPost[]
+  votingCenters  VotingCenter[]
   Event          Event[]
 
   @@index([type])
@@ -631,6 +649,9 @@ model Reward {
   image       String?
   isActive    Boolean    @default(true)
   createdAt   DateTime   @default(now())
+  // El servicio de premios ya escribía "updatedAt" en cada INSERT/UPDATE,
+  // pero la columna no existía y toda creación fallaba con 42703.
+  updatedAt   DateTime   @default(now()) @updatedAt
 
   claims RewardClaim[]
 
@@ -663,40 +684,94 @@ model RewardClaim {
 }
 
 // Electoral posts (voting locations)
+// Centros de votación (agrupan varias mesas/puestos)
+model VotingCenter {
+  id           String           @id @default(cuid())
+  name         String
+  code         String           @unique // Código DIVIPOL
+  type         VotingCenterType @default(URBANO)
+  address      String
+  latitude     Float?
+  longitude    Float?
+  municipality String
+  department   String
+
+  territoryId String?
+  territory   Territory? @relation(fields: [territoryId], references: [id])
+
+  totalPosts  Int  @default(0)
+  totalVoters Int  @default(0)
+  metadata    Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  posts     ElectoralPost[]
+  witnesses ElectoralWitness[]
+
+  @@index([territoryId])
+  @@index([municipality])
+  @@map("voting_centers")
+}
+
 model ElectoralPost {
   id          String    @id @default(cuid())
   name        String // "Mesa 001", "Puesto Escuela XX"
-  address     String
-  territoryId String
-  territory   Territory @relation(fields: [territoryId], references: [id])
-  geoLocation Json // { lat, lng }
+  address     String    @default("")
+  territoryId String?
+  territory   Territory? @relation(fields: [territoryId], references: [id])
+  geoLocation Json? // { lat, lng }
   capacity    Int?
   metadata    Json? // contact info, etc.
 
+  votingCenterId String?
+  votingCenter   VotingCenter? @relation(fields: [votingCenterId], references: [id], onDelete: Cascade)
+  postNumber     String? // "001", "002"
+  totalVoters    Int           @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   witnesses ElectoralWitness[]
   incidents Incident[]
+  results   ElectoralResult[]
 
   @@index([territoryId])
+  @@index([votingCenterId])
   @@map("electoral_posts")
 }
 
 // Electoral witnesses assigned to posts
 model ElectoralWitness {
-  id                 String        @id @default(cuid())
+  id                 String         @id @default(cuid())
   userId             String
-  user               User          @relation(fields: [userId], references: [id])
-  postId             String
-  post               ElectoralPost @relation(fields: [postId], references: [id])
-  checklistCompleted Json          @default("[]") // array of completed items
+  user               User           @relation(fields: [userId], references: [id])
+  postId             String?
+  post               ElectoralPost? @relation(fields: [postId], references: [id])
+  checklistCompleted Json           @default("[]") // array of completed items
   arrivedAt          DateTime?
   leftAt             DateTime?
-  status             WitnessStatus
+  status             WitnessStatus  @default(PENDIENTE)
   notes              String?
+
+  votingCenterId String?
+  votingCenter   VotingCenter? @relation(fields: [votingCenterId], references: [id], onDelete: Cascade)
+
+  type             WitnessType @default(MESA)
+  assignedAt       DateTime    @default(now())
+  confirmedAt      DateTime?
+  emergencyContact String?
+  emergencyPhone   String?
+  metadata         Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   checkIns WitnessCheckIn[]
 
   @@unique([userId, postId])
   @@index([postId])
+  @@index([votingCenterId])
   @@index([status])
   @@map("electoral_witnesses")
 }
@@ -811,8 +886,9 @@ model Event {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  rsvps     EventRsvp[]
-  reminders EventReminder[]
+  rsvps      EventRsvp[]
+  reminders  EventReminder[]
+  organizers EventOrganizer[]
 
   @@index([type])
   @@index([status])
@@ -820,6 +896,22 @@ model Event {
   @@index([territoryId])
   @@index([createdBy])
   @@map("events")
+}
+
+// Co-organizadores de un evento.
+// `CreateEventDto.organizerIds` y `getMyEvents` ya usaban esta tabla, que no
+// existía en el esquema.
+model EventOrganizer {
+  id      String @id @default(cuid())
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId  String
+
+  createdAt DateTime @default(now())
+
+  @@unique([eventId, userId])
+  @@index([userId])
+  @@map("event_organizers")
 }
 
 model EventRsvp {
@@ -890,9 +982,16 @@ model WitnessCheckIn {
 }
 
 model ElectoralResult {
-  id              String @id @default(cuid())
+  id              String        @id @default(cuid())
   electoralPostId String
+  electoralPost   ElectoralPost @relation(fields: [electoralPostId], references: [id], onDelete: Cascade)
   reportedBy      String // userId
+
+  verified   Boolean   @default(false)
+  verifiedBy String?
+  verifiedAt DateTime?
+
+  updatedAt DateTime @updatedAt
 
   totalVotes      Int
   blankVotes      Int
@@ -938,6 +1037,33 @@ model UserDevice {
   @@index([deviceToken])
   @@index([isActive])
   @@map("user_devices")
+}
+
+// Notificaciones in-app.
+// El módulo de notificaciones (servicio, gateway WebSocket y UI) consultaba
+// esta tabla, que nunca llegó a existir en el esquema ni en las migraciones.
+model Notification {
+  id      String @id @default(cuid())
+  userId  String
+  type    String // activity, gamification, event, system, ...
+  title   String
+  message String
+
+  channels Json  @default("[\"IN_APP\"]") // canales por los que se envió
+  data     Json? // payload adicional
+
+  actionUrl String?
+  imageUrl  String?
+
+  isRead Boolean   @default(false)
+  readAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@index([type])
+  @@map("notifications")
 }
 
 model NotificationPreference {

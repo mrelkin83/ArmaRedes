@@ -7,6 +7,14 @@ export interface JwtPayload {
   type: 'access' | 'refresh';
 }
 
+/**
+ * Lo que queda en `request.user` tras validar el token: el payload más
+ * `userId` como alias de `sub`.
+ */
+export interface AuthenticatedUser extends JwtPayload {
+  userId: string;
+}
+
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;

@@ -83,6 +83,13 @@ export class RewardsController {
     return this.rewardsService.getAllClaims(campaignId, status);
   }
 
+  @Get('stats')
+  @ApiOperation({ summary: 'Resumen de premios y canjes de la campaña' })
+  @ApiResponse({ status: 200, description: 'Estadísticas de premios' })
+  getStats(@Param('campaignId') campaignId: string) {
+    return this.rewardsService.getStats(campaignId);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Obtener un premio por ID' })
   @ApiResponse({ status: 200, description: 'Premio encontrado' })

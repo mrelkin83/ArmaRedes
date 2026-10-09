@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { SchedulerService } from './scheduler.service';
 import { PrismaService } from '@/database/prisma/prisma.service';
+import { TenantSchemaService } from '../../database/prisma/tenant-schema.service';
 import { EventRemindersService } from '../events/reminders.service';
 import { GamificationService } from '../gamification/gamification.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -23,6 +24,10 @@ describe('SchedulerService', () => {
       providers: [
         SchedulerService,
         {
+          provide: TenantSchemaService,
+          useValue: { getSchemaName: jest.fn().mockResolvedValue('public') },
+        },
+        {
           provide: PrismaService,
           useValue: {
             campaign: {
@@ -31,6 +36,8 @@ describe('SchedulerService', () => {
             },
             $queryRawUnsafe: jest.fn(),
             $executeRawUnsafe: jest.fn(),
+            $queryRaw: jest.fn(),
+            $executeRaw: jest.fn(),
           },
         },
         {
@@ -133,12 +140,12 @@ describe('SchedulerService', () => {
           phone: '+573001234567',
           centerName: 'Centro Norte',
           postName: 'Mesa 15A',
-          assignedDate: new Date(),
+          assignedAt: new Date(),
         },
       ];
 
-      jest.spyOn(prismaService, '$queryRawUnsafe').mockResolvedValue(witnesses);
-      jest.spyOn(prismaService, '$executeRawUnsafe').mockResolvedValue(1);
+      jest.spyOn(prismaService, '$queryRaw').mockResolvedValue(witnesses as any);
+      jest.spyOn(prismaService, '$executeRaw').mockResolvedValue(1 as any);
       jest.spyOn(notificationsService, 'create').mockResolvedValue({} as any);
 
       // Act

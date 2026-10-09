@@ -1,6 +1,10 @@
 import { PrismaClient, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
+import * as dotenv from 'dotenv';
+
+// Cargar variables de entorno
+dotenv.config();
 
 const prisma = new PrismaClient();
 
@@ -26,13 +30,27 @@ async function main() {
 
   console.log('✅ Organization created:', organization.name);
 
+  // Los datos de tenant viven en el schema de la conexión de Prisma. Antes se
+  // usaba 'camp_2024_default', un schema que nunca se creaba, y el seed fallaba
+  // con «no existe la relación camp_2024_default.users».
+  const currentSchema = await prisma.$queryRaw<Array<{ schema: string }>>`
+    SELECT current_schema() AS schema
+  `;
+
+  const campaignSchema =
+    process.env.SEED_CAMPAIGN_SCHEMA || currentSchema[0]?.schema || 'public';
+
+  if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(campaignSchema)) {
+    throw new Error(`Nombre de schema inválido: ${campaignSchema}`);
+  }
+
   const campaign = await prisma.campaign.upsert({
-    where: { schemaName: 'campaign_demo_001' },
+    where: { schemaName: campaignSchema },
     update: {},
     create: {
       organizationId: organization.id,
       name: 'Campaña Demo 2025',
-      schemaName: 'campaign_demo_001',
+      schemaName: campaignSchema,
       startDate: new Date('2025-01-01'),
       endDate: new Date('2025-12-31'),
       status: 'ACTIVE',
@@ -55,13 +73,15 @@ async function main() {
   // SEED: Super Admin
   // ============================================================================
 
-  const hashedPassword = await bcrypt.hash('admin123', 10);
+  const adminEmail = process.env.SEED_ADMIN_EMAIL || 'superadmin@armaredes.com';
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'SuperAdmin123!';
+  const hashedPassword = await bcrypt.hash(adminPassword, 10);
 
   const superAdmin = await prisma.superAdminUser.upsert({
-    where: { email: 'admin@armaredes.com' },
+    where: { email: adminEmail },
     update: {},
     create: {
-      email: 'admin@armaredes.com',
+      email: adminEmail,
       password: hashedPassword,
       name: 'Super Admin',
       role: 'SUPER_ADMIN',
@@ -86,7 +106,7 @@ async function main() {
       fullName: 'Carlos Rodríguez',
       documentType: 'CC',
       documentNumber: '1000000001',
-      role: 'ADMIN',
+      role: 'CAMPAIGN_ADMIN',
       recruitedBy: null,
       hierarchyLevel: 0,
     },
@@ -96,7 +116,7 @@ async function main() {
       fullName: 'María García',
       documentType: 'CC',
       documentNumber: '1000000002',
-      role: 'LIDER',
+      role: 'LIDER_NODO',
       recruitedBy: null, // Will be set to Carlos
       hierarchyLevel: 1,
     },
@@ -168,18 +188,30 @@ async function main() {
   for (let i = 0; i < users.length; i++) {
     const user = users[i];
 
-    // Insertar usuario
-    const result = await prisma.$queryRawUnsafe<any[]>(`
+    // "id" es TEXT NOT NULL sin default en la base de datos, hay que darlo.
+    // Se usa upsert por email para que el seed sea idempotente.
+    const result = await prisma.$queryRawUnsafe<any[]>(
+      `
       INSERT INTO "${schemaName}"."users" (
-        "email", "phone", "password", "fullName", "documentType", "documentNumber",
+        "id", "email", "phone", "password", "fullName", "documentType", "documentNumber",
         "role", "recruitedBy", "hierarchyLevel", "points", "status", "createdAt", "updatedAt"
       ) VALUES (
-        '${user.email}', '${user.phone}', '${hashedPassword}',
-        '${user.fullName}', '${user.documentType}', '${user.documentNumber}',
-        '${user.role}', NULL, ${user.hierarchyLevel}, ${Math.floor(Math.random() * 1000)}, 'ACTIVE', NOW(), NOW()
+        $1, $2, $3, $4, $5, $6, $7, $8::"Role", NULL, $9, $10, 'ACTIVE', NOW(), NOW()
       )
+      ON CONFLICT ("email") DO UPDATE SET "updatedAt" = NOW()
       RETURNING "id"
-    `);
+    `,
+      crypto.randomUUID(),
+      user.email,
+      user.phone,
+      hashedPassword,
+      user.fullName,
+      user.documentType,
+      user.documentNumber,
+      user.role,
+      user.hierarchyLevel,
+      Math.floor(Math.random() * 1000),
+    );
 
     userIds.push(result[0].id);
     console.log(`   ✅ Created user: ${user.fullName} (${user.role})`);

@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsDateString, IsEnum } from 'class-validator';
+import { IsOptional, IsString, IsDateString, IsEnum, IsInt, Min, Max } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 
@@ -42,5 +42,18 @@ export class AnalyticsFiltersDto {
     example: 30
   })
   @IsOptional()
+  @IsInt()
+  @Min(1)
   comparePeriod?: number;
+
+  @ApiPropertyOptional({
+    description: 'Número máximo de resultados (listados y leaderboard)',
+    example: 10,
+    default: 50,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
 }

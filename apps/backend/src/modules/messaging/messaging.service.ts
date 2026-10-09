@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/database/prisma/prisma.service';
+import { TenantSchemaService } from '@/database/prisma/tenant-schema.service';
 import { WhatsAppService } from './whatsapp.service';
 import { SmsService } from './sms.service';
 import { EmailService } from './email.service';
@@ -23,6 +25,7 @@ export class MessagingService {
 
   constructor(
     private prisma: PrismaService,
+    private tenantSchema: TenantSchemaService,
     private whatsAppService: WhatsAppService,
     private smsService: SmsService,
     private emailService: EmailService,
@@ -30,24 +33,32 @@ export class MessagingService {
   ) {}
 
   /**
-   * Get user's notification preferences
+   * Get user's notification preferences.
+   *
+   * Las preferencias viven en `notification_preferences`; antes se leía una
+   * columna `users.preferences` que no existe, de modo que siempre se
+   * devolvían los valores por defecto y la actualización fallaba.
    */
   async getUserPreferences(campaignId: string, userId: string): Promise<UserNotificationPreferences> {
-    const schema = await this.getCampaignSchema(campaignId);
-
     try {
-      const result = await this.prisma.$queryRawUnsafe(`
-        SELECT preferences FROM "${schema}"."users" WHERE id = $1
-      `, userId) as any[];
+      const prefs = await this.prisma.notificationPreference.findUnique({
+        where: { userId },
+      });
 
-      if (result && result.length > 0 && result[0].preferences) {
-        return {
-          ...this.getDefaultPreferences(),
-          ...result[0].preferences,
-        };
+      if (!prefs) {
+        return this.getDefaultPreferences();
       }
 
-      return this.getDefaultPreferences();
+      return {
+        email: prefs.email,
+        sms: prefs.sms,
+        whatsapp: prefs.whatsapp,
+        push: prefs.push,
+        eventReminders: prefs.events,
+        activityUpdates: prefs.activities,
+        gamificationUpdates: prefs.gamification,
+        systemAnnouncements: prefs.system,
+      };
     } catch (error: any) {
       this.logger.error(`Failed to get user preferences: ${error?.message}`);
       return this.getDefaultPreferences();
@@ -62,16 +73,25 @@ export class MessagingService {
     userId: string,
     preferences: Partial<UserNotificationPreferences>,
   ): Promise<UserNotificationPreferences> {
-    const schema = await this.getCampaignSchema(campaignId);
-
     const current = await this.getUserPreferences(campaignId, userId);
     const updated = { ...current, ...preferences };
 
-    await this.prisma.$executeRawUnsafe(`
-      UPDATE "${schema}"."users"
-      SET preferences = $1, "updatedAt" = NOW()
-      WHERE id = $2
-    `, JSON.stringify(updated), userId);
+    const columns = {
+      email: updated.email,
+      sms: updated.sms,
+      whatsapp: updated.whatsapp,
+      push: updated.push,
+      events: updated.eventReminders,
+      activities: updated.activityUpdates,
+      gamification: updated.gamificationUpdates,
+      system: updated.systemAnnouncements,
+    };
+
+    await this.prisma.notificationPreference.upsert({
+      where: { userId },
+      update: columns,
+      create: { userId, ...columns },
+    });
 
     this.logger.log(`Updated notification preferences for user ${userId}`);
 
@@ -94,19 +114,14 @@ export class MessagingService {
     const results: MessageResult[] = [];
 
     try {
-      // Get user data and preferences
-      const schema = await this.getCampaignSchema(campaignId);
-      const users = await this.prisma.$queryRawUnsafe(`
-        SELECT email, phone, preferences FROM "${schema}"."users" WHERE id = $1
-      `, userId) as any[];
+      const user = await this.getUser(campaignId, userId);
 
-      if (!users || users.length === 0) {
+      if (!user) {
         this.logger.warn(`User ${userId} not found`);
         return results;
       }
 
-      const user = users[0];
-      const prefs = user.preferences || this.getDefaultPreferences();
+      const prefs = await this.getUserPreferences(campaignId, userId);
 
       // Check if user wants this type of notification
       const typeMap = {
@@ -175,15 +190,10 @@ export class MessagingService {
     const results: MessageResult[] = [];
 
     try {
-      const schema = await this.getCampaignSchema(campaignId);
-      const users = await this.prisma.$queryRawUnsafe(`
-        SELECT email, phone, "fullName", preferences FROM "${schema}"."users" WHERE id = $1
-      `, userId) as any[];
+      const user = await this.getUser(campaignId, userId);
+      if (!user) return results;
 
-      if (!users || users.length === 0) return results;
-
-      const user = users[0];
-      const prefs = user.preferences || this.getDefaultPreferences();
+      const prefs = await this.getUserPreferences(campaignId, userId);
 
       if (!prefs.eventReminders) return results;
 
@@ -250,15 +260,10 @@ export class MessagingService {
     const results: MessageResult[] = [];
 
     try {
-      const schema = await this.getCampaignSchema(campaignId);
-      const users = await this.prisma.$queryRawUnsafe(`
-        SELECT email, phone, "fullName", preferences FROM "${schema}"."users" WHERE id = $1
-      `, userId) as any[];
+      const user = await this.getUser(campaignId, userId);
+      if (!user) return results;
 
-      if (!users || users.length === 0) return results;
-
-      const user = users[0];
-      const prefs = user.preferences || this.getDefaultPreferences();
+      const prefs = await this.getUserPreferences(campaignId, userId);
 
       if (!prefs.activityUpdates) return results;
 
@@ -321,14 +326,8 @@ export class MessagingService {
     const results: MessageResult[] = [];
 
     try {
-      const schema = await this.getCampaignSchema(campaignId);
-      const users = await this.prisma.$queryRawUnsafe(`
-        SELECT email, phone, "fullName" FROM "${schema}"."users" WHERE id = $1
-      `, userId) as any[];
-
-      if (!users || users.length === 0) return results;
-
-      const user = users[0];
+      const user = await this.getUser(campaignId, userId);
+      if (!user) return results;
 
       if (user.email) {
         const result = await this.emailService.sendWelcome(
@@ -363,16 +362,39 @@ export class MessagingService {
     const schema = await this.getCampaignSchema(campaignId);
 
     try {
-      const devices = await this.prisma.$queryRawUnsafe(`
-        SELECT "deviceToken" FROM "${schema}"."user_devices"
-        WHERE "userId" = $1 AND "deviceToken" IS NOT NULL
-      `, userId) as any[];
+      const devices = await this.prisma.$queryRaw<Array<{ deviceToken: string }>>(Prisma.sql`
+        SELECT "deviceToken" FROM ${Prisma.raw(`"${schema}"."user_devices"`)}
+        WHERE "userId" = ${userId}
+          AND "deviceToken" IS NOT NULL
+          AND "isActive" = true
+      `);
 
-      return devices.map(d => d.deviceToken).filter(Boolean);
+      return devices.map((d) => d.deviceToken).filter(Boolean);
     } catch (error: any) {
       this.logger.error(`Failed to get device tokens: ${error?.message}`);
       return [];
     }
+  }
+
+  /**
+   * Datos de contacto del usuario dentro del schema del tenant.
+   */
+  private async getUser(
+    campaignId: string,
+    userId: string,
+  ): Promise<{ email: string; phone: string; fullName: string } | null> {
+    const schema = await this.getCampaignSchema(campaignId);
+
+    const users = await this.prisma.$queryRaw<
+      Array<{ email: string; phone: string; fullName: string }>
+    >(Prisma.sql`
+      SELECT "email", "phone", "fullName"
+      FROM ${Prisma.raw(`"${schema}"."users"`)}
+      WHERE "id" = ${userId}
+      LIMIT 1
+    `);
+
+    return users[0] ?? null;
   }
 
   /**
@@ -395,15 +417,6 @@ export class MessagingService {
    * Get campaign schema
    */
   private async getCampaignSchema(campaignId: string): Promise<string> {
-    const campaign = await this.prisma.campaign.findUnique({
-      where: { id: campaignId },
-      select: { schemaName: true },
-    });
-
-    if (!campaign) {
-      throw new Error('Campaign not found');
-    }
-
-    return campaign.schemaName;
+    return this.tenantSchema.getSchemaName(campaignId);
   }
 }

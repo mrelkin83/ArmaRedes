@@ -10,7 +10,7 @@ interface UserPermissionDto {
   reason?: string;
 }
 
-interface PermissionCheck {
+export interface PermissionCheck {
   hasPermission: boolean;
   source: 'role' | 'user' | 'denied';
   granted: boolean;

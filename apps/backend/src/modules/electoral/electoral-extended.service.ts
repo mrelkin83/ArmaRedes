@@ -1,4 +1,5 @@
 import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/database/prisma/prisma.service';
 import { WitnessCheckInDto, WitnessCheckOutDto } from './dto/witness-checkin.dto';
 import { ReportResultsDto } from './dto/report-results.dto';
@@ -42,7 +43,7 @@ export class ElectoralExtendedService {
     const checkIn = await this.prisma.$executeRaw`
       INSERT INTO witness_checkins (
         id, "witnessId", "electoralPostId", "checkInAt",
-        latitude, longitude, notes, metadata, "createdAt"
+        latitude, longitude, notes, metadata, "createdAt", "updatedAt"
       ) VALUES (
         ${this.generateId()},
         ${witness.id},
@@ -51,15 +52,18 @@ export class ElectoralExtendedService {
         ${checkInDto.latitude || null},
         ${checkInDto.longitude || null},
         ${checkInDto.notes || null},
-        ${JSON.stringify(checkInDto.metadata || {})},
+        ${JSON.stringify(checkInDto.metadata || {})}::jsonb,
+        NOW(),
         NOW()
       )
     `;
 
-    // Actualizar estado del testigo
+    // Actualizar estado del testigo.
+    // 'ACTIVE' no es un valor del enum WitnessStatus; el estado correcto al
+    // llegar al puesto es IN_POST.
     await this.prisma.electoralWitness.update({
       where: { id: witness.id },
-      data: { status: 'ACTIVE' as any },
+      data: { status: 'IN_POST', arrivedAt: new Date() },
     });
 
     this.logger.log(`Testigo ${userId} hizo check-in en mesa ${checkInDto.electoralPostId}`);
@@ -103,7 +107,7 @@ export class ElectoralExtendedService {
       UPDATE witness_checkins
       SET "checkOutAt" = NOW(),
           "checkOutNotes" = ${checkOutDto.notes || null},
-          "checkOutMetadata" = ${JSON.stringify(checkOutDto.metadata || {})},
+          "checkOutMetadata" = ${JSON.stringify(checkOutDto.metadata || {})}::jsonb,
           "updatedAt" = NOW()
       WHERE id = ${checkIn.id}
     `;
@@ -193,7 +197,7 @@ export class ElectoralExtendedService {
         id, "electoralPostId", "reportedBy", "totalVotes",
         "blankVotes", "nullVotes", "unmarkedBallots",
         results, "e14Photos", observations, metadata,
-        "reportedAt", "createdAt"
+        "reportedAt", "createdAt", "updatedAt"
       ) VALUES (
         ${reportId},
         ${resultsDto.electoralPostId},
@@ -202,10 +206,11 @@ export class ElectoralExtendedService {
         ${resultsDto.blankVotes},
         ${resultsDto.nullVotes},
         ${resultsDto.unmarkedBallots},
-        ${JSON.stringify(resultsDto.results)},
-        ${JSON.stringify(resultsDto.e14Photos || [])},
+        ${JSON.stringify(resultsDto.results)}::jsonb,
+        ${JSON.stringify(resultsDto.e14Photos || [])}::jsonb,
         ${resultsDto.observations || null},
-        ${JSON.stringify(resultsDto.metadata || {})},
+        ${JSON.stringify(resultsDto.metadata || {})}::jsonb,
+        NOW(),
         NOW(),
         NOW()
       )
@@ -293,12 +298,12 @@ export class ElectoralExtendedService {
    * Obtener resultados consolidados
    */
   async getConsolidatedResults(territoryId?: string) {
-    let whereClause = '';
-    if (territoryId) {
-      whereClause = `WHERE ep."territoryId" = '${territoryId}'`;
-    }
+    // territoryId llega de la query string: va parametrizado, no concatenado.
+    const whereClause = territoryId
+      ? Prisma.sql`WHERE ep."territoryId" = ${territoryId}`
+      : Prisma.empty;
 
-    const results = await this.prisma.$queryRawUnsafe(`
+    return this.prisma.$queryRaw<any[]>(Prisma.sql`
       SELECT
         er.*,
         ep.name as "postName",
@@ -310,8 +315,6 @@ export class ElectoralExtendedService {
       ${whereClause}
       ORDER BY er."reportedAt" DESC
     `);
-
-    return results;
   }
 
   /**

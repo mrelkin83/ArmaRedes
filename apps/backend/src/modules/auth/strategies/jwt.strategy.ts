@@ -3,7 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from '../auth.service';
-import { JwtPayload } from '../interfaces/jwt-payload.interface';
+import { AuthenticatedUser, JwtPayload } from '../interfaces/jwt-payload.interface';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
@@ -18,7 +18,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  async validate(payload: JwtPayload): Promise<JwtPayload> {
+  async validate(payload: JwtPayload): Promise<AuthenticatedUser> {
     // Verify token type
     if (payload.type !== 'access') {
       throw new UnauthorizedException('Invalid token type');
@@ -30,7 +30,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('User not found or inactive');
     }
 
-    // Return payload (will be attached to request.user)
-    return payload;
+    // Se expone `userId` además de `sub`: varios controladores leían
+    // `req.user.userId`, que era siempre undefined porque el payload JWT sólo
+    // trae `sub`.
+    return { ...payload, userId: payload.sub };
   }
 }
