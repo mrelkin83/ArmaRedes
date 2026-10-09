@@ -7,45 +7,45 @@ export const notificationsApi = {
     limit?: number;
     offset?: number;
   }) => {
-    const { data } = await api.get(`/v1/campaigns/${campaignId}/notifications`, {
+    const { data } = await api.get(`/campaigns/${campaignId}/notifications`, {
       params,
     });
     return data;
   },
 
   getById: async (campaignId: string, notificationId: string) => {
-    const { data } = await api.get(`/v1/campaigns/${campaignId}/notifications/${notificationId}`);
+    const { data } = await api.get(`/campaigns/${campaignId}/notifications/${notificationId}`);
     return data;
   },
 
   getUnreadCount: async (campaignId: string) => {
-    const { data } = await api.get(`/v1/campaigns/${campaignId}/notifications/unread-count`);
+    const { data } = await api.get(`/campaigns/${campaignId}/notifications/unread-count`);
     return data;
   },
 
   markAsRead: async (campaignId: string, notificationId: string) => {
-    const { data } = await api.patch(`/v1/campaigns/${campaignId}/notifications/${notificationId}/read`);
+    const { data } = await api.patch(`/campaigns/${campaignId}/notifications/${notificationId}/read`);
     return data;
   },
 
   markAllAsRead: async (campaignId: string) => {
-    const { data } = await api.post(`/v1/campaigns/${campaignId}/notifications/mark-all-read`);
+    const { data } = await api.post(`/campaigns/${campaignId}/notifications/mark-all-read`);
     return data;
   },
 
   delete: async (campaignId: string, notificationId: string) => {
-    const { data } = await api.delete(`/v1/campaigns/${campaignId}/notifications/${notificationId}`);
+    const { data } = await api.delete(`/campaigns/${campaignId}/notifications/${notificationId}`);
     return data;
   },
 
   // Preferences
   getPreferences: async (campaignId: string) => {
-    const { data } = await api.get(`/v1/campaigns/${campaignId}/notifications/preferences`);
+    const { data } = await api.get(`/campaigns/${campaignId}/notifications/preferences`);
     return data;
   },
 
   updatePreferences: async (campaignId: string, preferences: any) => {
-    const { data } = await api.patch(`/v1/campaigns/${campaignId}/notifications/preferences`, preferences);
+    const { data } = await api.patch(`/campaigns/${campaignId}/notifications/preferences`, preferences);
     return data;
   },
 };

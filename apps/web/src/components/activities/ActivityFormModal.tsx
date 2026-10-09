@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/authStore';
-import { activitiesApi } from '@/lib/api';
+import { activitiesApi, territoriesApi } from '@/lib/api';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { CreateActivityInput, Activity, ActivityType } from '@/types/activity';
@@ -47,6 +47,13 @@ export function ActivityFormModal({
   const { data: activityTypes } = useQuery({
     queryKey: ['activity-types', user?.campaignId],
     queryFn: () => activitiesApi.getActivityTypes(user!.campaignId!),
+    enabled: !!user?.campaignId && isOpen,
+  });
+
+  // Territorios para el selector (antes quedaba siempre vacío)
+  const { data: territories } = useQuery({
+    queryKey: ['territories', user?.campaignId],
+    queryFn: () => territoriesApi.getAll(user!.campaignId!),
     enabled: !!user?.campaignId && isOpen,
   });
 
@@ -218,7 +225,11 @@ export function ActivityFormModal({
                 className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
               >
                 <option value="">Sin territorio específico</option>
-                {/* TODO: Fetch territories and populate */}
+                {(territories ?? []).map((territory: any) => (
+                  <option key={territory.id} value={territory.id}>
+                    {territory.name}
+                  </option>
+                ))}
               </select>
             </div>
 

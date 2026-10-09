@@ -31,6 +31,13 @@ export default function ActividadesPage() {
     enabled: !!user?.campaignId,
   });
 
+  // Tipos de actividad para el filtro (el selector estaba vacío)
+  const { data: activityTypes } = useQuery({
+    queryKey: ['activity-types', user?.campaignId],
+    queryFn: () => activitiesApi.getActivityTypes(user!.campaignId!),
+    enabled: !!user?.campaignId,
+  });
+
   // Fetch stats
   const { data: stats } = useQuery({
     queryKey: ['activities-stats', user?.campaignId],
@@ -220,7 +227,11 @@ export default function ActividadesPage() {
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
               >
                 <option value="">Todos los tipos</option>
-                {/* TODO: Fetch activity types and populate */}
+                {(activityTypes ?? []).map((type: any) => (
+                  <option key={type.id} value={type.id}>
+                    {type.name}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

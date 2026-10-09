@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { rewardsApi } from '@/lib/api-extended';
 import { useAuthStore } from '@/store/authStore';
 
@@ -9,6 +10,26 @@ export default function PremiosPage() {
   const { user } = useAuthStore();
   const campaignId = user?.campaignId;
   const [selectedType, setSelectedType] = useState<string | undefined>();
+  const [rewardToClaim, setRewardToClaim] = useState<any | null>(null);
+  const queryClient = useQueryClient();
+
+  // El botón "Canjear" sólo escribía en consola: ahora ejecuta el canje real.
+  const claimMutation = useMutation({
+    mutationFn: (rewardId: string) =>
+      rewardsApi.claimReward(campaignId!, rewardId),
+    onSuccess: () => {
+      toast.success('Premio canjeado. Queda pendiente de aprobación.');
+      setRewardToClaim(null);
+      queryClient.invalidateQueries({ queryKey: ['rewards', campaignId] });
+      queryClient.invalidateQueries({ queryKey: ['my-claims', campaignId] });
+      queryClient.invalidateQueries({ queryKey: ['rewards-stats', campaignId] });
+    },
+    onError: (error: any) => {
+      toast.error(
+        error?.response?.data?.message ?? 'No se pudo canjear el premio',
+      );
+    },
+  });
 
   // Fetch rewards
   const { data: rewards, isLoading } = useQuery({
@@ -137,11 +158,12 @@ export default function PremiosPage() {
                 )}
               </div>
               <button
-                onClick={() => {
-                  // TODO: Implement claim modal
-                  console.log('Claim reward:', reward.id);
-                }}
-                disabled={!reward.isActive || reward.inventory === 0}
+                onClick={() => setRewardToClaim(reward)}
+                disabled={
+                  !reward.isActive ||
+                  reward.inventory === 0 ||
+                  claimMutation.isPending
+                }
                 className="w-full mt-4 bg-blue-600 text-white py-2 rounded hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
               >
                 {reward.inventory === 0 ? 'Agotado' : 'Canjear'}
@@ -173,7 +195,10 @@ export default function PremiosPage() {
               <tbody className="divide-y divide-gray-200">
                 {myClaims.map((claim: any) => (
                   <tr key={claim.id}>
-                    <td className="px-6 py-4 whitespace-nowrap">{claim.reward?.name}</td>
+                    {/* El backend devuelve el nombre aplanado como rewardName */}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {claim.rewardName ?? claim.reward?.name ?? '—'}
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
                         className={`px-2 py-1 text-xs rounded ${
@@ -196,6 +221,48 @@ export default function PremiosPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmación de canje */}
+      {rewardToClaim && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="titulo-canje"
+        >
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+            <h2 id="titulo-canje" className="text-xl font-bold">
+              Confirmar canje
+            </h2>
+            <p className="mt-2 text-gray-600">
+              Vas a canjear <strong>{rewardToClaim.name}</strong>
+              {rewardToClaim.pointsCost
+                ? ` por ${rewardToClaim.pointsCost} puntos.`
+                : '.'}{' '}
+              Esta acción descuenta los puntos de tu cuenta.
+            </p>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setRewardToClaim(null)}
+                disabled={claimMutation.isPending}
+                className="rounded border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => claimMutation.mutate(rewardToClaim.id)}
+                disabled={claimMutation.isPending}
+                className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:bg-gray-300"
+              >
+                {claimMutation.isPending ? 'Canjeando…' : 'Confirmar canje'}
+              </button>
+            </div>
           </div>
         </div>
       )}

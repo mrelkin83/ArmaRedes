@@ -1,4 +1,5 @@
 import { api } from '../api';
+import { useAuthStore } from '@/store/authStore';
 import type {
   Event,
   EventRsvp,
@@ -10,47 +11,67 @@ import type {
   EventFilters,
 } from '@/types/events';
 
-const EVENTS_BASE = '/v1/events';
+/**
+ * Los eventos son un recurso de campaña en el backend
+ * (`/campaigns/:campaignId/events`). Este cliente apuntaba a `/events`, que no
+ * existe, de modo que todas las páginas de eventos recibían 404.
+ *
+ * El `campaignId` se toma de la sesión para no cambiar la firma de los hooks.
+ */
+function base(): string {
+  const campaignId = useAuthStore.getState().user?.campaignId;
+
+  if (!campaignId) {
+    throw new Error('No hay campaña activa en la sesión');
+  }
+
+  return `/campaigns/${campaignId}/events`;
+}
 
 export const eventsApi = {
   // Events CRUD
   async getAll(filters?: EventFilters): Promise<Event[]> {
     const params = new URLSearchParams();
     if (filters?.type) params.append('type', filters.type);
-    if (filters?.status) params.append('status', filters.status);
     if (filters?.territoryId) params.append('territoryId', filters.territoryId);
-    if (filters?.startDate) params.append('startDate', filters.startDate);
-    if (filters?.endDate) params.append('endDate', filters.endDate);
-    if (filters?.search) params.append('search', filters.search);
+    if (filters?.startDate) params.append('dateFrom', filters.startDate);
+    if (filters?.endDate) params.append('dateTo', filters.endDate);
 
-    const { data } = await api.get<Event[]>(`${EVENTS_BASE}?${params.toString()}`);
+    const query = params.toString();
+    const { data } = await api.get<Event[]>(`${base()}${query ? `?${query}` : ''}`);
     return data;
   },
 
   async getOne(id: string): Promise<Event> {
-    const { data } = await api.get<Event>(`${EVENTS_BASE}/${id}`);
+    const { data } = await api.get<Event>(`${base()}/${id}`);
     return data;
   },
 
   async create(dto: CreateEventDto): Promise<Event> {
-    const { data } = await api.post<Event>(EVENTS_BASE, dto);
+    const { data } = await api.post<Event>(base(), dto);
     return data;
   },
 
   async update(id: string, dto: UpdateEventDto): Promise<Event> {
-    const { data } = await api.patch<Event>(`${EVENTS_BASE}/${id}`, dto);
+    const { data } = await api.patch<Event>(`${base()}/${id}`, dto);
     return data;
   },
 
   async delete(id: string): Promise<void> {
-    await api.delete(`${EVENTS_BASE}/${id}`);
+    await api.delete(`${base()}/${id}`);
   },
 
   // RSVP endpoints
   async getRsvp(eventId: string): Promise<EventRsvp | null> {
+    // El backend no expone el RSVP propio por separado: se deriva de la lista
+    // de asistentes del evento.
+    const userId = useAuthStore.getState().user?.id;
+
+    if (!userId) return null;
+
     try {
-      const { data } = await api.get<EventRsvp>(`${EVENTS_BASE}/${eventId}/rsvp`);
-      return data;
+      const { data } = await api.get<any[]>(`${base()}/${eventId}/attendees`);
+      return data.find((a) => a.userId === userId) ?? null;
     } catch (error: any) {
       if (error.response?.status === 404) return null;
       throw error;
@@ -58,12 +79,13 @@ export const eventsApi = {
   },
 
   async createOrUpdateRsvp(eventId: string, dto: CreateRsvpDto): Promise<EventRsvp> {
-    const { data } = await api.post<EventRsvp>(`${EVENTS_BASE}/${eventId}/rsvp`, dto);
+    const { data } = await api.post<EventRsvp>(`${base()}/${eventId}/rsvp`, dto);
     return data;
   },
 
   async deleteRsvp(eventId: string): Promise<void> {
-    await api.delete(`${EVENTS_BASE}/${eventId}/rsvp`);
+    // Cancelar asistencia se modela como un RSVP en estado NOT_GOING.
+    await api.post(`${base()}/${eventId}/rsvp`, { status: 'NOT_GOING' });
   },
 
   async getAttendees(eventId: string): Promise<Array<{
@@ -75,35 +97,34 @@ export const eventsApi = {
     status: string;
     createdAt: string;
   }>> {
-    const { data } = await api.get(`${EVENTS_BASE}/${eventId}/attendees`);
+    const { data } = await api.get(`${base()}/${eventId}/attendees`);
     return data;
   },
 
   // Reminder endpoints
   async getReminders(eventId: string): Promise<EventReminder[]> {
-    const { data } = await api.get<EventReminder[]>(`${EVENTS_BASE}/${eventId}/reminders`);
+    const { data } = await api.get<EventReminder[]>(`${base()}/${eventId}/reminders`);
     return data;
   },
 
   async createReminder(eventId: string, dto: CreateReminderDto): Promise<EventReminder> {
-    const { data } = await api.post<EventReminder>(`${EVENTS_BASE}/${eventId}/reminders`, dto);
+    const { data } = await api.post<EventReminder>(`${base()}/${eventId}/reminders`, dto);
     return data;
   },
 
-  async deleteReminder(eventId: string, reminderId: string): Promise<void> {
-    await api.delete(`${EVENTS_BASE}/${eventId}/reminders/${reminderId}`);
+  async deleteReminder(_eventId: string, reminderId: string): Promise<void> {
+    await api.delete(`${base()}/reminders/${reminderId}`);
   },
 
   // My events
   async getMyEvents(): Promise<Event[]> {
-    const { data } = await api.get<Event[]>(`${EVENTS_BASE}/my-events`);
+    const { data } = await api.get<Event[]>(`${base()}/my-events`);
     return data;
   },
 
   // Upcoming events
   async getUpcoming(limit?: number): Promise<Event[]> {
-    const params = limit ? `?limit=${limit}` : '';
-    const { data } = await api.get<Event[]>(`${EVENTS_BASE}/upcoming${params}`);
-    return data;
+    const { data } = await api.get<Event[]>(`${base()}?upcoming=true`);
+    return typeof limit === 'number' ? data.slice(0, limit) : data;
   },
 };
