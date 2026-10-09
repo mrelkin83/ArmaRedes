@@ -15,7 +15,7 @@ export class EventsService {
     private prisma: PrismaService,
     private tenantSchema: TenantSchemaService,
     private activitiesService: ActivitiesService,
-    private notificationsService: NotificationsService,
+    private notificationsService: NotificationsService
   ) {}
 
   async create(campaignId: string, createDto: CreateEventDto, createdBy: string) {
@@ -38,9 +38,7 @@ export class EventsService {
     // guarda en metadata.
     const metadata = {
       ...(createDto.metadata ?? {}),
-      ...(createDto.requiresRsvp !== undefined
-        ? { requiresRsvp: createDto.requiresRsvp }
-        : {}),
+      ...(createDto.requiresRsvp !== undefined ? { requiresRsvp: createDto.requiresRsvp } : {}),
     };
 
     await this.prisma.$executeRaw(Prisma.sql`
@@ -74,17 +72,20 @@ export class EventsService {
     return this.findOne(campaignId, eventId);
   }
 
-  async findAll(campaignId: string, filters?: {
-    type?: string;
-    territoryId?: string;
-    upcoming?: boolean;
-    past?: boolean;
-    dateFrom?: Date;
-    dateTo?: Date;
-  }) {
+  async findAll(
+    campaignId: string,
+    filters?: {
+      type?: string;
+      territoryId?: string;
+      upcoming?: boolean;
+      past?: boolean;
+      dateFrom?: Date;
+      dateTo?: Date;
+    }
+  ) {
     const schema = await this.getCampaignSchema(campaignId);
 
-    let whereConditions = [];
+    const whereConditions = [];
     const params: any[] = [];
     let paramIndex = 1;
 
@@ -116,11 +117,10 @@ export class EventsService {
       params.push(filters.dateTo);
     }
 
-    const whereClause = whereConditions.length > 0
-      ? `WHERE ${whereConditions.join(' AND ')}`
-      : '';
+    const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
 
-    const events = await this.prisma.$queryRawUnsafe(`
+    const events = await this.prisma.$queryRawUnsafe(
+      `
       SELECT
         e.*,
         COUNT(DISTINCT r.id) FILTER (WHERE r.status = 'GOING') as "attendeeCount"
@@ -129,7 +129,9 @@ export class EventsService {
       ${whereClause}
       GROUP BY e.id
       ORDER BY e."startDate" ASC
-    `, ...params);
+    `,
+      ...params
+    );
 
     return events;
   }
@@ -137,7 +139,8 @@ export class EventsService {
   async findOne(campaignId: string, id: string) {
     const schema = await this.getCampaignSchema(campaignId);
 
-    const events = await this.prisma.$queryRawUnsafe(`
+    const events = (await this.prisma.$queryRawUnsafe(
+      `
       SELECT
         e.*,
         COUNT(DISTINCT r.id) FILTER (WHERE r.status = 'GOING') as "attendeeCount",
@@ -147,7 +150,9 @@ export class EventsService {
       LEFT JOIN "${schema}"."event_rsvps" r ON e.id = r."eventId"
       WHERE e.id = $1
       GROUP BY e.id
-    `, id) as any[];
+    `,
+      id
+    )) as any[];
 
     if (!events || events.length === 0) {
       throw new NotFoundException('Event not found');
@@ -225,11 +230,14 @@ export class EventsService {
     updates.push(`"updatedAt" = NOW()`);
     params.push(id);
 
-    await this.prisma.$executeRawUnsafe(`
+    await this.prisma.$executeRawUnsafe(
+      `
       UPDATE "${schema}"."events"
       SET ${updates.join(', ')}
       WHERE id = $${paramIndex}
-    `, ...params);
+    `,
+      ...params
+    );
 
     return this.findOne(campaignId, id);
   }
@@ -237,9 +245,12 @@ export class EventsService {
   async remove(campaignId: string, id: string) {
     const schema = await this.getCampaignSchema(campaignId);
 
-    await this.prisma.$executeRawUnsafe(`
+    await this.prisma.$executeRawUnsafe(
+      `
       DELETE FROM "${schema}"."events" WHERE id = $1
-    `, id);
+    `,
+      id
+    );
 
     return { message: 'Event deleted successfully' };
   }
@@ -251,10 +262,14 @@ export class EventsService {
     const event = await this.findOne(campaignId, eventId);
 
     // Check if RSVP exists
-    const existing = await this.prisma.$queryRawUnsafe(`
+    const existing = (await this.prisma.$queryRawUnsafe(
+      `
       SELECT id, status FROM "${schema}"."event_rsvps"
       WHERE "eventId" = $1 AND "userId" = $2
-    `, eventId, userId) as any[];
+    `,
+      eventId,
+      userId
+    )) as any[];
 
     const previousStatus = existing && existing.length > 0 ? existing[0].status : null;
     const isNewRsvp = !previousStatus;
@@ -262,17 +277,30 @@ export class EventsService {
 
     if (existing && existing.length > 0) {
       // Update existing RSVP
-      await this.prisma.$executeRawUnsafe(`
+      await this.prisma.$executeRawUnsafe(
+        `
         UPDATE "${schema}"."event_rsvps"
         SET status = $1::"RsvpStatus", notes = $2, "updatedAt" = NOW()
         WHERE "eventId" = $3 AND "userId" = $4
-      `, rsvpDto.status, rsvpDto.notes || null, eventId, userId);
+      `,
+        rsvpDto.status,
+        rsvpDto.notes || null,
+        eventId,
+        userId
+      );
     } else {
       // Create new RSVP
-      await this.prisma.$executeRawUnsafe(`
+      await this.prisma.$executeRawUnsafe(
+        `
         INSERT INTO "${schema}"."event_rsvps" (id, "eventId", "userId", status, notes, "createdAt", "updatedAt")
         VALUES ($1, $2, $3, $4::"RsvpStatus", $5, NOW(), NOW())
-      `, this.generateId(), eventId, userId, rsvpDto.status, rsvpDto.notes || null);
+      `,
+        this.generateId(),
+        eventId,
+        userId,
+        rsvpDto.status,
+        rsvpDto.notes || null
+      );
     }
 
     // Create activity if user confirmed attendance (GOING)
@@ -304,7 +332,9 @@ export class EventsService {
           this.logger.log(`Activity created for user ${userId} confirming event ${eventId}`);
         }
       } catch (error: any) {
-        this.logger.error(`Failed to create activity for event RSVP: ${error?.message || 'Unknown error'}`);
+        this.logger.error(
+          `Failed to create activity for event RSVP: ${error?.message || 'Unknown error'}`
+        );
         // Don't fail the RSVP if activity creation fails
       }
     }
@@ -332,7 +362,9 @@ export class EventsService {
         });
       }
     } catch (error: any) {
-      this.logger.error(`Failed to send notification for event RSVP: ${error?.message || 'Unknown error'}`);
+      this.logger.error(
+        `Failed to send notification for event RSVP: ${error?.message || 'Unknown error'}`
+      );
     }
 
     return { message: 'RSVP updated successfully' };
@@ -341,11 +373,10 @@ export class EventsService {
   async getAttendees(campaignId: string, eventId: string, status?: string) {
     const schema = await this.getCampaignSchema(campaignId);
 
-    const whereClause = status
-      ? `AND r.status = $2::"RsvpStatus"`
-      : '';
+    const whereClause = status ? `AND r.status = $2::"RsvpStatus"` : '';
 
-    const attendees = await this.prisma.$queryRawUnsafe(`
+    const attendees = await this.prisma.$queryRawUnsafe(
+      `
       SELECT
         r.*,
         u."fullName", u.email, u.phone
@@ -353,7 +384,9 @@ export class EventsService {
       INNER JOIN "${schema}"."users" u ON r."userId" = u.id
       WHERE r."eventId" = $1 ${whereClause}
       ORDER BY r."createdAt" DESC
-    `, ...(status ? [eventId, status] : [eventId]));
+    `,
+      ...(status ? [eventId, status] : [eventId])
+    );
 
     return attendees;
   }
@@ -361,11 +394,10 @@ export class EventsService {
   async getMyEvents(campaignId: string, userId: string, upcoming: boolean = true) {
     const schema = await this.getCampaignSchema(campaignId);
 
-    const dateCondition = upcoming
-      ? `AND e."startDate" >= NOW()`
-      : `AND e."endDate" < NOW()`;
+    const dateCondition = upcoming ? `AND e."startDate" >= NOW()` : `AND e."endDate" < NOW()`;
 
-    const events = await this.prisma.$queryRawUnsafe(`
+    const events = await this.prisma.$queryRawUnsafe(
+      `
       SELECT DISTINCT
         e.*,
         r.status as "myRsvpStatus",
@@ -383,7 +415,9 @@ export class EventsService {
       ) ${dateCondition}
       GROUP BY e.id, r.status
       ORDER BY e."startDate" ASC
-    `, userId);
+    `,
+      userId
+    );
 
     return events;
   }

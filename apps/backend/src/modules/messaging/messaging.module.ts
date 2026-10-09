@@ -11,12 +11,7 @@ import { PrismaModule } from '../../database/prisma/prisma.module';
 import { EventsModule } from '../events/events.module';
 
 @Module({
-  imports: [
-    ConfigModule,
-    ScheduleModule.forRoot(),
-    PrismaModule,
-    EventsModule,
-  ],
+  imports: [ConfigModule, ScheduleModule.forRoot(), PrismaModule, EventsModule],
   providers: [
     WhatsAppService,
     SmsService,

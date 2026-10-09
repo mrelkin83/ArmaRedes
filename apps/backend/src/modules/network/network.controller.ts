@@ -31,7 +31,7 @@ export class NetworkController {
     @Param('userId') userId: string,
     // ParseIntPipe({optional}) no sirve aquí: el ValidationPipe global ya
     // convierte el parámetro ausente en NaN y la validación fallaba con 400.
-    @Query('maxDepth', new OptionalIntPipe({ min: 1, max: 20 })) maxDepth?: number,
+    @Query('maxDepth', new OptionalIntPipe({ min: 1, max: 20 })) maxDepth?: number
   ) {
     return this.networkService.getDownlineNetwork(userId, maxDepth);
   }
@@ -58,7 +58,7 @@ export class NetworkController {
     @Param('userId') userId: string,
     // ParseIntPipe({optional}) no sirve aquí: el ValidationPipe global ya
     // convierte el parámetro ausente en NaN y la validación fallaba con 400.
-    @Query('maxDepth', new OptionalIntPipe({ min: 1, max: 20 })) maxDepth?: number,
+    @Query('maxDepth', new OptionalIntPipe({ min: 1, max: 20 })) maxDepth?: number
   ) {
     return this.networkService.getNetworkTree(userId, maxDepth || 3);
   }

@@ -71,9 +71,7 @@ describe('RewardsService', () => {
     it('lanza NotFound si el premio no existe', async () => {
       mockPrismaService.$queryRaw.mockResolvedValueOnce([]);
 
-      await expect(service.findOne(campaignId, 'missing')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.findOne(campaignId, 'missing')).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -100,7 +98,7 @@ describe('RewardsService', () => {
         'user-1',
         500,
         'REWARD_CLAIM',
-        expect.stringContaining('Test Reward'),
+        expect.stringContaining('Test Reward')
       );
     });
 
@@ -109,21 +107,19 @@ describe('RewardsService', () => {
         .mockResolvedValueOnce([reward])
         .mockResolvedValueOnce([{ points: 300, fullName: 'John Doe' }]);
 
-      await expect(
-        service.claimReward(campaignId, 'user-1', 'reward-1'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.claimReward(campaignId, 'user-1', 'reward-1')).rejects.toThrow(
+        BadRequestException
+      );
 
       expect(mockPointsService.deductPoints).not.toHaveBeenCalled();
     });
 
     it('rechaza el canje si el premio está agotado', async () => {
-      mockPrismaService.$queryRaw.mockResolvedValueOnce([
-        { ...reward, inventory: 0 },
-      ]);
+      mockPrismaService.$queryRaw.mockResolvedValueOnce([{ ...reward, inventory: 0 }]);
 
-      await expect(
-        service.claimReward(campaignId, 'user-1', 'reward-1'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.claimReward(campaignId, 'user-1', 'reward-1')).rejects.toThrow(
+        BadRequestException
+      );
     });
 
     it('no descuenta puntos si otro usuario se llevó la última unidad', async () => {
@@ -132,9 +128,9 @@ describe('RewardsService', () => {
         .mockResolvedValueOnce([{ points: 1000, fullName: 'John Doe' }]);
       mockPrismaService.$executeRaw.mockResolvedValueOnce(0); // ya no queda stock
 
-      await expect(
-        service.claimReward(campaignId, 'user-1', 'reward-1'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.claimReward(campaignId, 'user-1', 'reward-1')).rejects.toThrow(
+        BadRequestException
+      );
 
       expect(mockPointsService.deductPoints).not.toHaveBeenCalled();
     });
@@ -148,9 +144,7 @@ describe('RewardsService', () => {
         .mockResolvedValueOnce(1); // compensación
       mockPointsService.deductPoints.mockRejectedValueOnce(new Error('boom'));
 
-      await expect(
-        service.claimReward(campaignId, 'user-1', 'reward-1'),
-      ).rejects.toThrow('boom');
+      await expect(service.claimReward(campaignId, 'user-1', 'reward-1')).rejects.toThrow('boom');
 
       expect(mockPrismaService.$executeRaw).toHaveBeenCalledTimes(2);
     });
@@ -194,7 +188,7 @@ describe('RewardsService', () => {
         'user-1',
         500,
         'REWARD_REFUND',
-        expect.stringContaining('Test Reward'),
+        expect.stringContaining('Test Reward')
       );
     });
 
@@ -204,7 +198,7 @@ describe('RewardsService', () => {
       await expect(
         service.updateClaimStatus(campaignId, 'missing', {
           status: ClaimStatus.APPROVED,
-        }),
+        })
       ).rejects.toThrow(NotFoundException);
     });
   });

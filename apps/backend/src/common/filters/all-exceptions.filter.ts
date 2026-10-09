@@ -35,10 +35,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const logLine = `${request.method} ${request.originalUrl} -> ${status}: ${message}`;
 
     if (isServerError) {
-      this.logger.error(
-        logLine,
-        exception instanceof Error ? exception.stack : undefined,
-      );
+      this.logger.error(logLine, exception instanceof Error ? exception.stack : undefined);
     } else {
       this.logger.warn(logLine);
     }
@@ -47,8 +44,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     response.status(status).json({
       statusCode: status,
-      message:
-        isServerError && !exposeDetails ? 'Internal server error' : message,
+      message: isServerError && !exposeDetails ? 'Internal server error' : message,
       ...(exposeDetails && details ? { details } : {}),
       path: request.originalUrl,
       timestamp: new Date().toISOString(),
@@ -65,10 +61,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
       return {
         status: exception.getStatus(),
-        message:
-          typeof body === 'string'
-            ? body
-            : ((body as any)?.message ?? exception.message),
+        message: typeof body === 'string' ? body : ((body as any)?.message ?? exception.message),
         details: typeof body === 'object' ? body : undefined,
       };
     }

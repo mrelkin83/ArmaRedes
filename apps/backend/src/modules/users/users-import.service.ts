@@ -44,10 +44,7 @@ export class UsersImportService {
   /**
    * Validate CSV file and return preview
    */
-  async validateCsvFile(
-    fileBuffer: Buffer,
-    campaignId: string,
-  ): Promise<ValidationResult> {
+  async validateCsvFile(fileBuffer: Buffer, campaignId: string): Promise<ValidationResult> {
     try {
       const campaign = await this.prisma.campaign.findUnique({
         where: { id: campaignId },
@@ -136,7 +133,7 @@ export class UsersImportService {
     } catch (error) {
       this.logger.error('Error validating CSV file', error);
       throw new BadRequestException(
-        `Error al validar archivo CSV: ${error instanceof Error ? error.message : String(error)}`,
+        `Error al validar archivo CSV: ${error instanceof Error ? error.message : String(error)}`
       );
     }
   }
@@ -148,7 +145,7 @@ export class UsersImportService {
     fileBuffer: Buffer,
     campaignId: string,
     skipDuplicates = true,
-    importedBy?: string,
+    importedBy?: string
   ): Promise<ImportResult> {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
@@ -205,10 +202,7 @@ export class UsersImportService {
           if (row.reclutador?.trim()) {
             const recruiter = await this.prisma.user.findFirst({
               where: {
-                OR: [
-                  { email: row.reclutador },
-                  { documentNumber: row.reclutador },
-                ],
+                OR: [{ email: row.reclutador }, { documentNumber: row.reclutador }],
               },
             });
 
@@ -282,9 +276,7 @@ export class UsersImportService {
         }
       }
 
-      this.logger.log(
-        `Import completed: ${result.success} success, ${result.failed} failed`,
-      );
+      this.logger.log(`Import completed: ${result.success} success, ${result.failed} failed`);
 
       return result;
     });

@@ -57,9 +57,7 @@ export class VotingCentersService {
     });
 
     if (existing) {
-      throw new ConflictException(
-        `Ya existe un centro de votación con el código ${dto.code}`,
-      );
+      throw new ConflictException(`Ya existe un centro de votación con el código ${dto.code}`);
     }
 
     return this.prisma.votingCenter.create({
@@ -123,9 +121,7 @@ export class VotingCentersService {
       });
 
       if (duplicate && duplicate.id !== id) {
-        throw new ConflictException(
-          `Ya existe un centro de votación con el código ${dto.code}`,
-        );
+        throw new ConflictException(`Ya existe un centro de votación con el código ${dto.code}`);
       }
     }
 
@@ -143,9 +139,7 @@ export class VotingCentersService {
         ...(dto.territoryId !== undefined ? { territoryId: dto.territoryId } : {}),
         ...(dto.totalPosts !== undefined ? { totalPosts: dto.totalPosts } : {}),
         ...(dto.totalVoters !== undefined ? { totalVoters: dto.totalVoters } : {}),
-        ...(dto.metadata !== undefined
-          ? { metadata: dto.metadata as Prisma.InputJsonValue }
-          : {}),
+        ...(dto.metadata !== undefined ? { metadata: dto.metadata as Prisma.InputJsonValue } : {}),
       },
       include: { territory: true },
     });
@@ -194,9 +188,7 @@ export class VotingCentersService {
     });
 
     if (duplicate) {
-      throw new ConflictException(
-        `La mesa ${dto.postNumber} ya existe en este centro de votación`,
-      );
+      throw new ConflictException(`La mesa ${dto.postNumber} ya existe en este centro de votación`);
     }
 
     const post = await this.prisma.electoralPost.create({
@@ -228,22 +220,18 @@ export class VotingCentersService {
     const updated = await this.prisma.electoralPost.update({
       where: { id },
       data: {
-        ...(dto.votingCenterId !== undefined
-          ? { votingCenterId: dto.votingCenterId }
-          : {}),
+        ...(dto.votingCenterId !== undefined ? { votingCenterId: dto.votingCenterId } : {}),
         ...(dto.postNumber !== undefined
           ? { postNumber: dto.postNumber, name: `Mesa ${dto.postNumber}` }
           : {}),
         ...(dto.totalVoters !== undefined ? { totalVoters: dto.totalVoters } : {}),
-        ...(dto.metadata !== undefined
-          ? { metadata: dto.metadata as Prisma.InputJsonValue }
-          : {}),
+        ...(dto.metadata !== undefined ? { metadata: dto.metadata as Prisma.InputJsonValue } : {}),
       },
       include: { votingCenter: true },
     });
 
     for (const centerId of new Set(
-      [post.votingCenterId, updated.votingCenterId].filter(Boolean) as string[],
+      [post.votingCenterId, updated.votingCenterId].filter(Boolean) as string[]
     )) {
       await this.syncCenterPostCount(centerId);
     }
@@ -374,9 +362,7 @@ export class VotingCentersService {
       where: {
         ...(filters.type ? { type: filters.type } : {}),
         ...(filters.status ? { status: filters.status } : {}),
-        ...(filters.votingCenterId
-          ? { votingCenterId: filters.votingCenterId }
-          : {}),
+        ...(filters.votingCenterId ? { votingCenterId: filters.votingCenterId } : {}),
         ...(filters.userId ? { userId: filters.userId } : {}),
       },
       include: this.witnessInclude,
@@ -413,31 +399,19 @@ export class VotingCentersService {
       where: { id },
       data: {
         ...(dto.userId !== undefined ? { userId: dto.userId } : {}),
-        ...(dto.votingCenterId !== undefined
-          ? { votingCenterId: dto.votingCenterId }
-          : {}),
-        ...(dto.electoralPostId !== undefined
-          ? { postId: dto.electoralPostId }
-          : {}),
+        ...(dto.votingCenterId !== undefined ? { votingCenterId: dto.votingCenterId } : {}),
+        ...(dto.electoralPostId !== undefined ? { postId: dto.electoralPostId } : {}),
         ...(dto.type !== undefined ? { type: dto.type } : {}),
         ...(dto.status !== undefined
           ? {
               status: dto.status,
-              ...(dto.status === WitnessStatus.CONFIRMADO
-                ? { confirmedAt: new Date() }
-                : {}),
+              ...(dto.status === WitnessStatus.CONFIRMADO ? { confirmedAt: new Date() } : {}),
             }
           : {}),
         ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
-        ...(dto.emergencyContact !== undefined
-          ? { emergencyContact: dto.emergencyContact }
-          : {}),
-        ...(dto.emergencyPhone !== undefined
-          ? { emergencyPhone: dto.emergencyPhone }
-          : {}),
-        ...(dto.metadata !== undefined
-          ? { metadata: dto.metadata as Prisma.InputJsonValue }
-          : {}),
+        ...(dto.emergencyContact !== undefined ? { emergencyContact: dto.emergencyContact } : {}),
+        ...(dto.emergencyPhone !== undefined ? { emergencyPhone: dto.emergencyPhone } : {}),
+        ...(dto.metadata !== undefined ? { metadata: dto.metadata as Prisma.InputJsonValue } : {}),
       },
       include: this.witnessInclude,
     });
@@ -485,11 +459,7 @@ export class VotingCentersService {
     });
   }
 
-  async checkIn(
-    witnessId: string,
-    userId: string,
-    dto: WitnessCheckInV2Dto,
-  ) {
+  async checkIn(witnessId: string, userId: string, dto: WitnessCheckInV2Dto) {
     const witness = await this.findOneWitness(witnessId);
 
     if (witness.userId !== userId) {
@@ -524,11 +494,7 @@ export class VotingCentersService {
     return checkIn;
   }
 
-  async checkOut(
-    witnessId: string,
-    userId: string,
-    dto: WitnessCheckOutV2Dto,
-  ) {
+  async checkOut(witnessId: string, userId: string, dto: WitnessCheckOutV2Dto) {
     const witness = await this.findOneWitness(witnessId);
 
     if (witness.userId !== userId) {
@@ -583,18 +549,14 @@ export class VotingCentersService {
 
     const candidateVotes = Object.values(dto.results ?? {}).reduce(
       (sum, votes) => sum + Number(votes || 0),
-      0,
+      0
     );
 
-    const declared =
-      candidateVotes +
-      dto.blankVotes +
-      dto.nullVotes +
-      (dto.unmarkedBallots ?? 0);
+    const declared = candidateVotes + dto.blankVotes + dto.nullVotes + (dto.unmarkedBallots ?? 0);
 
     if (declared !== dto.totalVotes) {
       throw new BadRequestException(
-        `La suma de votos (${declared}) no coincide con el total reportado (${dto.totalVotes})`,
+        `La suma de votos (${declared}) no coincide con el total reportado (${dto.totalVotes})`
       );
     }
 
@@ -616,9 +578,7 @@ export class VotingCentersService {
   async findAllResults(filters: ElectoralResultFiltersDto = {}) {
     return this.prisma.electoralResult.findMany({
       where: {
-        ...(filters.electoralPostId
-          ? { electoralPostId: filters.electoralPostId }
-          : {}),
+        ...(filters.electoralPostId ? { electoralPostId: filters.electoralPostId } : {}),
         ...(filters.votingCenterId
           ? { electoralPost: { votingCenterId: filters.votingCenterId } }
           : {}),
@@ -651,12 +611,8 @@ export class VotingCentersService {
         ...(dto.totalVotes !== undefined ? { totalVotes: dto.totalVotes } : {}),
         ...(dto.blankVotes !== undefined ? { blankVotes: dto.blankVotes } : {}),
         ...(dto.nullVotes !== undefined ? { nullVotes: dto.nullVotes } : {}),
-        ...(dto.unmarkedBallots !== undefined
-          ? { unmarkedBallots: dto.unmarkedBallots }
-          : {}),
-        ...(dto.results !== undefined
-          ? { results: dto.results as Prisma.InputJsonValue }
-          : {}),
+        ...(dto.unmarkedBallots !== undefined ? { unmarkedBallots: dto.unmarkedBallots } : {}),
+        ...(dto.results !== undefined ? { results: dto.results as Prisma.InputJsonValue } : {}),
         ...(dto.e14Photos !== undefined
           ? { e14Photos: dto.e14Photos as Prisma.InputJsonValue }
           : {}),

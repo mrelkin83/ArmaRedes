@@ -70,19 +70,17 @@ export class SchemaManagerService {
     if (statements.length === 0) {
       throw new Error(
         'No se encontraron migraciones para aprovisionar el schema. ' +
-          'Verifica que el directorio prisma/migrations esté disponible.',
+          'Verifica que el directorio prisma/migrations esté disponible.'
       );
     }
 
     await this.prisma.$transaction([
       this.prisma.$executeRawUnsafe(`SET LOCAL search_path TO "${schemaName}"`),
-      ...statements.map((statement) =>
-        this.prisma.$executeRawUnsafe(statement),
-      ),
+      ...statements.map((statement) => this.prisma.$executeRawUnsafe(statement)),
     ]);
 
     this.logger.log(
-      `Migraciones aplicadas al schema ${schemaName} (${statements.length} sentencias)`,
+      `Migraciones aplicadas al schema ${schemaName} (${statements.length} sentencias)`
     );
   }
 

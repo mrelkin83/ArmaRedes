@@ -13,12 +13,7 @@ import { PrismaModule } from '../../database/prisma/prisma.module';
   // (`witnesses/status`, `results/consolidated`) deben resolverse antes que
   // las paramétricas de VotingCentersController (`witnesses/:id`, `results/:id`).
   controllers: [ElectoralController, VotingCentersController],
-  providers: [
-    ElectoralService,
-    ElectoralExtendedService,
-    VotingCentersService,
-    FileStorageService,
-  ],
+  providers: [ElectoralService, ElectoralExtendedService, VotingCentersService, FileStorageService],
   exports: [ElectoralService, ElectoralExtendedService, VotingCentersService],
 })
 export class ElectoralModule {}

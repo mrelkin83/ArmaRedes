@@ -37,7 +37,7 @@ export class FileStorageService {
   async saveE14Photo(file: UploadedImage): Promise<{ url: string }> {
     if (!FileStorageService.ALLOWED_MIME_TYPES.includes(file.mimetype)) {
       throw new BadRequestException(
-        `Tipo de archivo no permitido: ${file.mimetype}. Use JPG, PNG, WEBP o PDF.`,
+        `Tipo de archivo no permitido: ${file.mimetype}. Use JPG, PNG, WEBP o PDF.`
       );
     }
 
@@ -59,9 +59,7 @@ export class FileStorageService {
 
     await writeFile(join(targetDir, filename), file.buffer);
 
-    const publicBase = this.config
-      .get<string>('PUBLIC_UPLOADS_URL', '/uploads')
-      .replace(/\/$/, '');
+    const publicBase = this.config.get<string>('PUBLIC_UPLOADS_URL', '/uploads').replace(/\/$/, '');
 
     this.logger.log(`Foto E-14 almacenada: ${filename}`);
 

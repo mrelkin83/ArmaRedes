@@ -12,7 +12,7 @@ export class GamificationService {
   constructor(
     private prisma: PrismaService,
     private tenantSchema: TenantSchemaService,
-    private notificationsService: NotificationsService,
+    private notificationsService: NotificationsService
   ) {}
 
   /**
@@ -32,7 +32,8 @@ export class GamificationService {
     }
 
     // Get top users by points in the period
-    const topUsers = await this.prisma.$queryRawUnsafe(`
+    const topUsers = (await this.prisma.$queryRawUnsafe(
+      `
       SELECT
         u.id,
         u."fullName",
@@ -49,10 +50,12 @@ export class GamificationService {
       HAVING COALESCE(SUM(pt.amount), 0) > 0
       ORDER BY "earnedPoints" DESC
       LIMIT 20
-    `, startDate) as any[];
+    `,
+      startDate
+    )) as any[];
 
     this.logger.log(
-      `Campaign ${campaignId}: Updated ${period} leaderboard with ${topUsers.length} users`,
+      `Campaign ${campaignId}: Updated ${period} leaderboard with ${topUsers.length} users`
     );
 
     // You could store this in Redis cache for fast access
@@ -76,7 +79,7 @@ export class GamificationService {
     campaignId: string,
     limit: number = 20,
     territoryId?: string,
-    period: 'all' | 'daily' | 'weekly' | 'monthly' = 'all',
+    period: 'all' | 'daily' | 'weekly' | 'monthly' = 'all'
   ) {
     const schema = await this.getCampaignSchema(campaignId);
     const t = (name: string) => Prisma.raw(`"${schema}"."${name}"`);
@@ -99,9 +102,7 @@ export class GamificationService {
       ? Prisma.sql`AND ut."territoryId" = ${territoryId}`
       : Prisma.empty;
 
-    const periodFilter = startDate
-      ? Prisma.sql`AND pt."createdAt" >= ${startDate}`
-      : Prisma.empty;
+    const periodFilter = startDate ? Prisma.sql`AND pt."createdAt" >= ${startDate}` : Prisma.empty;
 
     const topUsers = await this.prisma.$queryRaw<any[]>(Prisma.sql`
       SELECT
@@ -190,10 +191,10 @@ export class GamificationService {
     const schema = await this.getCampaignSchema(campaignId);
 
     // Get all ranks ordered by minPoints
-    const ranks = await this.prisma.$queryRawUnsafe(`
+    const ranks = (await this.prisma.$queryRawUnsafe(`
       SELECT * FROM "${schema}"."ranks"
       ORDER BY "minPoints" ASC
-    `) as any[];
+    `)) as any[];
 
     if (ranks.length === 0) {
       this.logger.warn(`Campaign ${campaignId}: No ranks configured`);
@@ -201,10 +202,10 @@ export class GamificationService {
     }
 
     // Get all active users
-    const users = await this.prisma.$queryRawUnsafe(`
+    const users = (await this.prisma.$queryRawUnsafe(`
       SELECT id, points, "rankId" FROM "${schema}"."users"
       WHERE status = 'ACTIVE'
-    `) as any[];
+    `)) as any[];
 
     let updated = 0;
 
@@ -221,14 +222,18 @@ export class GamificationService {
 
       // Update if rank changed
       if (newRankId !== user.rankId) {
-        await this.prisma.$executeRawUnsafe(`
+        await this.prisma.$executeRawUnsafe(
+          `
           UPDATE "${schema}"."users"
           SET "rankId" = $1, "updatedAt" = NOW()
           WHERE id = $2
-        `, newRankId, user.id);
+        `,
+          newRankId,
+          user.id
+        );
 
         // Find the new rank details
-        const newRank = ranks.find(r => r.id === newRankId);
+        const newRank = ranks.find((r) => r.id === newRankId);
 
         // Send rank up notification
         try {
@@ -248,7 +253,7 @@ export class GamificationService {
           });
         } catch (error) {
           this.logger.error(
-            `Error notifying rank up for user ${user.id}: ${error instanceof Error ? error.message : String(error)}`,
+            `Error notifying rank up for user ${user.id}: ${error instanceof Error ? error.message : String(error)}`
           );
         }
 
@@ -267,7 +272,7 @@ export class GamificationService {
   private async notifyTopPerformers(
     campaignId: string,
     topUsers: any[],
-    period: 'daily' | 'weekly',
+    period: 'daily' | 'weekly'
   ) {
     const periodLabel = period === 'daily' ? 'del día' : 'de la semana';
     const medals = ['🥇', '🥈', '🥉'];
@@ -293,11 +298,11 @@ export class GamificationService {
         });
 
         this.logger.log(
-          `Notified user ${user.id} (${user.fullName}) - Top ${position} ${periodLabel}`,
+          `Notified user ${user.id} (${user.fullName}) - Top ${position} ${periodLabel}`
         );
       } catch (error) {
         this.logger.error(
-          `Error notifying top performer ${user.id}: ${error instanceof Error ? error.message : String(error)}`,
+          `Error notifying top performer ${user.id}: ${error instanceof Error ? error.message : String(error)}`
         );
       }
     }

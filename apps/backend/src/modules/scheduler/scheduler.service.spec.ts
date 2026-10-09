@@ -97,9 +97,9 @@ describe('SchedulerService', () => {
       // Arrange
       const campaigns = [mockCampaign];
       jest.spyOn(prismaService.campaign, 'findMany').mockResolvedValue(campaigns as any);
-      jest.spyOn(eventRemindersService, 'processPendingReminders').mockRejectedValue(
-        new Error('Service unavailable'),
-      );
+      jest
+        .spyOn(eventRemindersService, 'processPendingReminders')
+        .mockRejectedValue(new Error('Service unavailable'));
 
       // Act & Assert
       await expect(service.processEventReminders()).resolves.not.toThrow();
@@ -158,7 +158,7 @@ describe('SchedulerService', () => {
           userId: witnesses[0].userId,
           type: 'WITNESS_REMINDER',
           title: 'Recordatorio - Testigo Electoral',
-        }),
+        })
       );
     });
   });
@@ -276,7 +276,7 @@ describe('SchedulerService', () => {
           userId: inactiveUsers[0].id,
           type: 'REENGAGEMENT',
           title: 'Te extrañamos en la campaña',
-        }),
+        })
       );
     });
 

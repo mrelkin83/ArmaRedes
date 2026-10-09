@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import * as PDFDocument from 'pdfkit';
 import * as ExcelJS from 'exceljs';
-import { Readable } from 'stream';
+import {} from 'stream';
 
 @Injectable()
 export class ExportService {
@@ -19,25 +19,28 @@ export class ExportService {
         doc.on('error', reject);
 
         // Header
-        doc
-          .fontSize(20)
-          .text(this.getReportTitle(reportType), { align: 'center' })
-          .moveDown();
+        doc.fontSize(20).text(this.getReportTitle(reportType), { align: 'center' }).moveDown();
 
         doc
           .fontSize(10)
           .text(`Campaña: ${reportData.campaign?.name || 'N/A'}`, { align: 'center' })
-          .text(`Generado: ${new Date(reportData.generatedAt).toLocaleString('es-CO')}`, { align: 'center' })
+          .text(`Generado: ${new Date(reportData.generatedAt).toLocaleString('es-CO')}`, {
+            align: 'center',
+          })
           .moveDown(2);
 
         // Filters
         if (reportData.filters && Object.keys(reportData.filters).length > 0) {
           doc.fontSize(12).text('Filtros Aplicados:', { underline: true }).moveDown(0.5);
           if (reportData.filters.dateFrom) {
-            doc.fontSize(10).text(`Desde: ${new Date(reportData.filters.dateFrom).toLocaleDateString('es-CO')}`);
+            doc
+              .fontSize(10)
+              .text(`Desde: ${new Date(reportData.filters.dateFrom).toLocaleDateString('es-CO')}`);
           }
           if (reportData.filters.dateTo) {
-            doc.fontSize(10).text(`Hasta: ${new Date(reportData.filters.dateTo).toLocaleDateString('es-CO')}`);
+            doc
+              .fontSize(10)
+              .text(`Hasta: ${new Date(reportData.filters.dateTo).toLocaleDateString('es-CO')}`);
           }
           if (reportData.filters.role) {
             doc.fontSize(10).text(`Rol: ${reportData.filters.role}`);
@@ -68,14 +71,9 @@ export class ExportService {
         const pageCount = doc.bufferedPageRange();
         for (let i = 0; i < pageCount.count; i++) {
           doc.switchToPage(i);
-          doc
-            .fontSize(8)
-            .text(
-              `Página ${i + 1} de ${pageCount.count}`,
-              50,
-              doc.page.height - 50,
-              { align: 'center' }
-            );
+          doc.fontSize(8).text(`Página ${i + 1} de ${pageCount.count}`, 50, doc.page.height - 50, {
+            align: 'center',
+          });
         }
 
         doc.end();
@@ -132,7 +130,8 @@ export class ExportService {
   private addActivitiesPDFContent(doc: PDFDocument, data: any) {
     // Summary
     doc.fontSize(14).text('Resumen', { underline: true }).moveDown(0.5);
-    doc.fontSize(10)
+    doc
+      .fontSize(10)
       .text(`Total Actividades: ${data.summary.totalActivities}`)
       .text(`Actividades Aprobadas: ${data.summary.approvedActivities}`)
       .text(`Actividades Pendientes: ${data.summary.pendingActivities}`)
@@ -145,8 +144,11 @@ export class ExportService {
     if (data.byType?.length > 0) {
       doc.fontSize(12).text('Por Tipo de Actividad', { underline: true }).moveDown(0.5);
       data.byType.forEach((type: any) => {
-        doc.fontSize(10)
-          .text(`${type.typeName}: ${type.count} total, ${type.approved} aprobadas, ${type.totalPoints} pts`);
+        doc
+          .fontSize(10)
+          .text(
+            `${type.typeName}: ${type.count} total, ${type.approved} aprobadas, ${type.totalPoints} pts`
+          );
       });
       doc.moveDown(1.5);
     }
@@ -155,8 +157,11 @@ export class ExportService {
     if (data.topPerformers?.length > 0) {
       doc.fontSize(12).text('Top 10 Activistas', { underline: true }).moveDown(0.5);
       data.topPerformers.slice(0, 10).forEach((performer: any, index: number) => {
-        doc.fontSize(10)
-          .text(`${index + 1}. ${performer.fullName} - ${performer.totalPoints} pts (${performer.approvedCount} act.)`);
+        doc
+          .fontSize(10)
+          .text(
+            `${index + 1}. ${performer.fullName} - ${performer.totalPoints} pts (${performer.approvedCount} act.)`
+          );
       });
     }
   }
@@ -164,7 +169,8 @@ export class ExportService {
   private addUsersPDFContent(doc: PDFDocument, data: any) {
     // Summary
     doc.fontSize(14).text('Resumen', { underline: true }).moveDown(0.5);
-    doc.fontSize(10)
+    doc
+      .fontSize(10)
       .text(`Total Usuarios: ${data.summary.totalUsers}`)
       .text(`Puntos Totales: ${data.summary.totalPoints}`)
       .text(`Actividades Totales: ${data.summary.totalActivities}`)
@@ -176,8 +182,11 @@ export class ExportService {
     if (data.byRole?.length > 0) {
       doc.fontSize(12).text('Por Rol', { underline: true }).moveDown(0.5);
       data.byRole.forEach((role: any) => {
-        doc.fontSize(10)
-          .text(`${role.role}: ${role.count} usuarios, ${role.totalPoints} pts, ${role.totalActivities} act.`);
+        doc
+          .fontSize(10)
+          .text(
+            `${role.role}: ${role.count} usuarios, ${role.totalPoints} pts, ${role.totalActivities} act.`
+          );
       });
       doc.moveDown(1.5);
     }
@@ -186,8 +195,11 @@ export class ExportService {
     if (data.topUsers?.length > 0) {
       doc.fontSize(12).text('Top 20 Usuarios', { underline: true }).moveDown(0.5);
       data.topUsers.slice(0, 20).forEach((user: any, index: number) => {
-        doc.fontSize(10)
-          .text(`${index + 1}. ${user.fullName} - ${user.points} pts (${user.totalActivities} act.)`);
+        doc
+          .fontSize(10)
+          .text(
+            `${index + 1}. ${user.fullName} - ${user.points} pts (${user.totalActivities} act.)`
+          );
       });
     }
   }
@@ -195,7 +207,8 @@ export class ExportService {
   private addTerritoriesPDFContent(doc: PDFDocument, data: any) {
     // Summary
     doc.fontSize(14).text('Resumen', { underline: true }).moveDown(0.5);
-    doc.fontSize(10)
+    doc
+      .fontSize(10)
       .text(`Total Territorios: ${data.summary.totalTerritories}`)
       .text(`Total Usuarios: ${data.summary.totalUsers}`)
       .text(`Total Actividades: ${data.summary.totalActivities}`)
@@ -206,10 +219,13 @@ export class ExportService {
     if (data.territories?.length > 0) {
       doc.fontSize(12).text('Detalles por Territorio', { underline: true }).moveDown(0.5);
       data.territories.forEach((territory: any) => {
-        doc.fontSize(10)
+        doc
+          .fontSize(10)
           .text(`${territory.territoryName} (${territory.territoryType})`)
           .fontSize(9)
-          .text(`  Usuarios: ${territory.userCount}, Actividades: ${territory.totalActivities}, Puntos: ${territory.totalPoints}`)
+          .text(
+            `  Usuarios: ${territory.userCount}, Actividades: ${territory.totalActivities}, Puntos: ${territory.totalPoints}`
+          )
           .moveDown(0.5);
       });
     }
@@ -229,8 +245,11 @@ export class ExportService {
     if (data.rankDistribution?.length > 0) {
       doc.fontSize(12).text('Distribución de Rangos', { underline: true }).moveDown(0.5);
       data.rankDistribution.forEach((rank: any) => {
-        doc.fontSize(10)
-          .text(`${rank.rankName} (${rank.minPoints}-${rank.maxPoints || '∞'} pts): ${rank.count} usuarios`);
+        doc
+          .fontSize(10)
+          .text(
+            `${rank.rankName} (${rank.minPoints}-${rank.maxPoints || '∞'} pts): ${rank.count} usuarios`
+          );
       });
       doc.moveDown(1.5);
     }
@@ -265,11 +284,13 @@ export class ExportService {
       row++;
 
       if (data.filters.dateFrom) {
-        sheet.getCell(`A${row}`).value = `Desde: ${new Date(data.filters.dateFrom).toLocaleDateString('es-CO')}`;
+        sheet.getCell(`A${row}`).value =
+          `Desde: ${new Date(data.filters.dateFrom).toLocaleDateString('es-CO')}`;
         row++;
       }
       if (data.filters.dateTo) {
-        sheet.getCell(`A${row}`).value = `Hasta: ${new Date(data.filters.dateTo).toLocaleDateString('es-CO')}`;
+        sheet.getCell(`A${row}`).value =
+          `Hasta: ${new Date(data.filters.dateTo).toLocaleDateString('es-CO')}`;
         row++;
       }
       row++;
@@ -289,12 +310,7 @@ export class ExportService {
     }
 
     // Auto-width columns
-    sheet.columns = [
-      { width: 30 },
-      { width: 20 },
-      { width: 20 },
-      { width: 20 },
-    ];
+    sheet.columns = [{ width: 30 }, { width: 20 }, { width: 20 }, { width: 20 }];
   }
 
   private addActivitiesExcelSheets(workbook: ExcelJS.Workbook, data: any) {

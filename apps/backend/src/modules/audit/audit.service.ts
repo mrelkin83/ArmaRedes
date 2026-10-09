@@ -120,11 +120,11 @@ export class AuditService {
     return {
       total,
       last24h: recentActivity,
-      topActions: byAction.map(item => ({
+      topActions: byAction.map((item) => ({
         action: item.action,
         count: item._count,
       })),
-      topResources: byResource.map(item => ({
+      topResources: byResource.map((item) => ({
         resource: item.resource,
         count: item._count,
       })),

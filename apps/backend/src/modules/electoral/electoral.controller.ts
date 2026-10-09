@@ -1,8 +1,8 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, Request } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Query, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { ElectoralService } from './electoral.service';
 import { ElectoralExtendedService } from './electoral-extended.service';
-import { CreateElectoralPostDto, UpdateElectoralPostDto, CreateWitnessDto, CreateIncidentDto, UpdateIncidentDto } from './dto';
+import { CreateIncidentDto, UpdateIncidentDto } from './dto';
 import { WitnessCheckInDto, WitnessCheckOutDto } from './dto/witness-checkin.dto';
 import { ReportResultsDto } from './dto/report-results.dto';
 
@@ -12,7 +12,7 @@ import { ReportResultsDto } from './dto/report-results.dto';
 export class ElectoralController {
   constructor(
     private readonly electoralService: ElectoralService,
-    private readonly extendedService: ElectoralExtendedService,
+    private readonly extendedService: ElectoralExtendedService
   ) {}
 
   // Los endpoints de mesas y testigos viven ahora en VotingCentersController,

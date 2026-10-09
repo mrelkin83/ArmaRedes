@@ -1,16 +1,5 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  Query,
-  UseGuards,
-  Request,
-} from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery } from '@nestjs/swagger';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, Request } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { RewardsService } from './rewards.service';
 import { CreateRewardDto, UpdateRewardDto, UpdateClaimDto } from './dto';
 import { ClaimStatus } from '@prisma/client';
@@ -31,10 +20,7 @@ export class RewardsController {
   @ApiResponse({ status: 201, description: 'Premio creado exitosamente' })
   @ApiResponse({ status: 400, description: 'Datos inválidos' })
   // @Roles(Role.CAMPAIGN_ADMIN, Role.COMANDO_CENTRAL)
-  create(
-    @Param('campaignId') campaignId: string,
-    @Body() createRewardDto: CreateRewardDto,
-  ) {
+  create(@Param('campaignId') campaignId: string, @Body() createRewardDto: CreateRewardDto) {
     return this.rewardsService.create(campaignId, createRewardDto);
   }
 
@@ -44,7 +30,7 @@ export class RewardsController {
   @ApiResponse({ status: 200, description: 'Lista de premios' })
   findAll(
     @Param('campaignId') campaignId: string,
-    @Query('includeInactive') includeInactive?: boolean,
+    @Query('includeInactive') includeInactive?: boolean
   ) {
     return this.rewardsService.findAll(campaignId, includeInactive);
   }
@@ -52,10 +38,7 @@ export class RewardsController {
   @Get('available')
   @ApiOperation({ summary: 'Obtener premios disponibles para el usuario' })
   @ApiResponse({ status: 200, description: 'Lista de premios disponibles' })
-  findAvailable(
-    @Param('campaignId') campaignId: string,
-    @Request() req: any,
-  ) {
+  findAvailable(@Param('campaignId') campaignId: string, @Request() req: any) {
     const userId = req.user?.userId || 'test-user-id';
     return this.rewardsService.findAvailable(campaignId, userId);
   }
@@ -63,10 +46,7 @@ export class RewardsController {
   @Get('claims/my-claims')
   @ApiOperation({ summary: 'Obtener mis canjes de premios' })
   @ApiResponse({ status: 200, description: 'Historial de canjes' })
-  getMyClaims(
-    @Param('campaignId') campaignId: string,
-    @Request() req: any,
-  ) {
+  getMyClaims(@Param('campaignId') campaignId: string, @Request() req: any) {
     const userId = req.user?.userId || 'test-user-id';
     return this.rewardsService.getMyClaims(campaignId, userId);
   }
@@ -76,10 +56,7 @@ export class RewardsController {
   @ApiQuery({ name: 'status', required: false, enum: ClaimStatus })
   @ApiResponse({ status: 200, description: 'Lista de canjes' })
   // @Roles(Role.CAMPAIGN_ADMIN, Role.COMANDO_CENTRAL)
-  getAllClaims(
-    @Param('campaignId') campaignId: string,
-    @Query('status') status?: ClaimStatus,
-  ) {
+  getAllClaims(@Param('campaignId') campaignId: string, @Query('status') status?: ClaimStatus) {
     return this.rewardsService.getAllClaims(campaignId, status);
   }
 
@@ -94,10 +71,7 @@ export class RewardsController {
   @ApiOperation({ summary: 'Obtener un premio por ID' })
   @ApiResponse({ status: 200, description: 'Premio encontrado' })
   @ApiResponse({ status: 404, description: 'Premio no encontrado' })
-  findOne(
-    @Param('campaignId') campaignId: string,
-    @Param('id') id: string,
-  ) {
+  findOne(@Param('campaignId') campaignId: string, @Param('id') id: string) {
     return this.rewardsService.findOne(campaignId, id);
   }
 
@@ -109,7 +83,7 @@ export class RewardsController {
   update(
     @Param('campaignId') campaignId: string,
     @Param('id') id: string,
-    @Body() updateRewardDto: UpdateRewardDto,
+    @Body() updateRewardDto: UpdateRewardDto
   ) {
     return this.rewardsService.update(campaignId, id, updateRewardDto);
   }
@@ -119,10 +93,7 @@ export class RewardsController {
   @ApiResponse({ status: 200, description: 'Premio eliminado' })
   @ApiResponse({ status: 404, description: 'Premio no encontrado' })
   // @Roles(Role.CAMPAIGN_ADMIN, Role.COMANDO_CENTRAL)
-  remove(
-    @Param('campaignId') campaignId: string,
-    @Param('id') id: string,
-  ) {
+  remove(@Param('campaignId') campaignId: string, @Param('id') id: string) {
     return this.rewardsService.remove(campaignId, id);
   }
 
@@ -134,7 +105,7 @@ export class RewardsController {
   claimReward(
     @Param('campaignId') campaignId: string,
     @Param('id') rewardId: string,
-    @Request() req: any,
+    @Request() req: any
   ) {
     const userId = req.user?.userId || 'test-user-id';
     return this.rewardsService.claimReward(campaignId, userId, rewardId);
@@ -148,7 +119,7 @@ export class RewardsController {
   updateClaimStatus(
     @Param('campaignId') campaignId: string,
     @Param('claimId') claimId: string,
-    @Body() updateClaimDto: UpdateClaimDto,
+    @Body() updateClaimDto: UpdateClaimDto
   ) {
     return this.rewardsService.updateClaimStatus(campaignId, claimId, updateClaimDto);
   }

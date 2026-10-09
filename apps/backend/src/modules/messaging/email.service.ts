@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as sgMail from '@sendgrid/mail';
-import { MessageResult, EmailTemplate } from './interfaces/message.interface';
+import { MessageResult } from './interfaces/message.interface';
 
 @Injectable()
 export class EmailService {
@@ -31,7 +31,7 @@ export class EmailService {
     to: string,
     templateId: string,
     dynamicTemplateData: Record<string, any>,
-    subject?: string,
+    subject?: string
   ): Promise<MessageResult> {
     if (!this.enabled) {
       this.logger.warn('Email is disabled, skipping message');
@@ -128,7 +128,7 @@ export class EmailService {
     eventTitle: string,
     eventDate: string,
     eventLocation?: string,
-    eventDescription?: string,
+    eventDescription?: string
   ): Promise<MessageResult> {
     return this.sendTemplate(to, 'd-event-reminder-template-id', {
       eventTitle,
@@ -146,7 +146,7 @@ export class EmailService {
     to: string,
     userName: string,
     activityTitle: string,
-    points: number,
+    points: number
   ): Promise<MessageResult> {
     return this.sendTemplate(to, 'd-activity-approved-template-id', {
       userName,
@@ -163,7 +163,7 @@ export class EmailService {
     to: string,
     userName: string,
     activityTitle: string,
-    reason: string,
+    reason: string
   ): Promise<MessageResult> {
     return this.sendTemplate(to, 'd-activity-rejected-template-id', {
       userName,
@@ -181,7 +181,7 @@ export class EmailService {
     userName: string,
     badgeName: string,
     badgeDescription: string,
-    badgeImageUrl?: string,
+    badgeImageUrl?: string
   ): Promise<MessageResult> {
     return this.sendTemplate(to, 'd-badge-earned-template-id', {
       userName,
@@ -199,7 +199,7 @@ export class EmailService {
     to: string,
     userName: string,
     newRank: string,
-    previousRank: string,
+    previousRank: string
   ): Promise<MessageResult> {
     return this.sendTemplate(to, 'd-rank-up-template-id', {
       userName,
@@ -212,7 +212,11 @@ export class EmailService {
   /**
    * Send password reset email
    */
-  async sendPasswordReset(to: string, userName: string, resetToken: string): Promise<MessageResult> {
+  async sendPasswordReset(
+    to: string,
+    userName: string,
+    resetToken: string
+  ): Promise<MessageResult> {
     const resetUrl = `${this.configService.get('FRONTEND_URL')}/reset-password?token=${resetToken}`;
 
     return this.sendTemplate(to, 'd-password-reset-template-id', {
@@ -229,7 +233,7 @@ export class EmailService {
     recipients: string[],
     subject: string,
     text: string,
-    html?: string,
+    html?: string
   ): Promise<MessageResult[]> {
     if (!this.enabled) {
       this.logger.warn('Email is disabled, skipping bulk send');

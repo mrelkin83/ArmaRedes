@@ -18,7 +18,7 @@ export class AnalyticsService {
 
   constructor(
     private prisma: PrismaService,
-    private tenantSchema: TenantSchemaService,
+    private tenantSchema: TenantSchemaService
   ) {}
 
   private async tables(campaignId: string) {
@@ -35,10 +35,7 @@ export class AnalyticsService {
   }
 
   /** Condiciones de fecha sobre la columna indicada. */
-  private dateConditions(
-    filters: AnalyticsFiltersDto,
-    column: Prisma.Sql,
-  ): Prisma.Sql[] {
+  private dateConditions(filters: AnalyticsFiltersDto, column: Prisma.Sql): Prisma.Sql[] {
     const conditions: Prisma.Sql[] = [];
 
     if (filters.dateFrom) {
@@ -55,7 +52,7 @@ export class AnalyticsService {
   private territoryCondition(
     filters: AnalyticsFiltersDto,
     userTerritories: Prisma.Sql,
-    userAlias: Prisma.Sql,
+    userAlias: Prisma.Sql
   ): Prisma.Sql[] {
     if (!filters.territoryId) {
       return [];
@@ -70,10 +67,7 @@ export class AnalyticsService {
     ];
   }
 
-  private roleCondition(
-    filters: AnalyticsFiltersDto,
-    column: Prisma.Sql,
-  ): Prisma.Sql[] {
+  private roleCondition(filters: AnalyticsFiltersDto, column: Prisma.Sql): Prisma.Sql[] {
     return filters.role ? [Prisma.sql`${column} = ${filters.role}`] : [];
   }
 
@@ -110,10 +104,7 @@ export class AnalyticsService {
       ...this.roleCondition(filters, Prisma.sql`u."role"`),
     ];
 
-    const activityConditions = this.dateConditions(
-      filters,
-      Prisma.sql`a."createdAt"`,
-    );
+    const activityConditions = this.dateConditions(filters, Prisma.sql`a."createdAt"`);
 
     const [userTotals, activityTotals] = await Promise.all([
       this.prisma.$queryRaw<any[]>(Prisma.sql`
@@ -183,10 +174,7 @@ export class AnalyticsService {
   async getActivityStats(campaignId: string, filters: AnalyticsFiltersDto) {
     const { users, activities } = await this.tables(campaignId);
 
-    const activityConditions = this.dateConditions(
-      filters,
-      Prisma.sql`a."createdAt"`,
-    );
+    const activityConditions = this.dateConditions(filters, Prisma.sql`a."createdAt"`);
 
     const territoryConditions = filters.territoryId
       ? [Prisma.sql`a."territoryId" = ${filters.territoryId}`]
@@ -232,10 +220,7 @@ export class AnalyticsService {
     };
   }
 
-  async getRecruitmentStats(
-    campaignId: string,
-    filters: AnalyticsFiltersDto = {},
-  ) {
+  async getRecruitmentStats(campaignId: string, filters: AnalyticsFiltersDto = {}) {
     const { users, userTerritories } = await this.tables(campaignId);
 
     const conditions = [
@@ -287,21 +272,11 @@ export class AnalyticsService {
    * Antes se recorrían todos los territorios (más de mil municipios) lanzando
    * dos consultas por cada uno. Ahora son dos agregaciones.
    */
-  async getTerritoryStats(
-    campaignId: string,
-    filters: AnalyticsFiltersDto = {},
-  ) {
-    const { users, activities, userTerritories, territories } =
-      await this.tables(campaignId);
+  async getTerritoryStats(campaignId: string, filters: AnalyticsFiltersDto = {}) {
+    const { users, activities, userTerritories, territories } = await this.tables(campaignId);
 
-    const userDateConditions = this.dateConditions(
-      filters,
-      Prisma.sql`u."createdAt"`,
-    );
-    const activityDateConditions = this.dateConditions(
-      filters,
-      Prisma.sql`a."createdAt"`,
-    );
+    const userDateConditions = this.dateConditions(filters, Prisma.sql`u."createdAt"`);
+    const activityDateConditions = this.dateConditions(filters, Prisma.sql`a."createdAt"`);
 
     const territoryFilter = filters.territoryId
       ? Prisma.sql`WHERE t."id" = ${filters.territoryId}`
@@ -345,22 +320,14 @@ export class AnalyticsService {
     }));
   }
 
-  async getUserGrowthTimeline(
-    campaignId: string,
-    filters: AnalyticsFiltersDto = {},
-  ) {
+  async getUserGrowthTimeline(campaignId: string, filters: AnalyticsFiltersDto = {}) {
     const { users, userTerritories } = await this.tables(campaignId);
 
-    const dateConditions = this.dateConditions(
-      filters,
-      Prisma.sql`u."createdAt"`,
-    );
+    const dateConditions = this.dateConditions(filters, Prisma.sql`u."createdAt"`);
 
     // Sin filtros de fecha se muestran los últimos 30 días.
     const defaultRange =
-      dateConditions.length === 0
-        ? [Prisma.sql`u."createdAt" >= NOW() - INTERVAL '30 days'`]
-        : [];
+      dateConditions.length === 0 ? [Prisma.sql`u."createdAt" >= NOW() - INTERVAL '30 days'`] : [];
 
     const conditions = [
       ...defaultRange,
@@ -383,28 +350,18 @@ export class AnalyticsService {
     }));
   }
 
-  async getActivitiesTimeline(
-    campaignId: string,
-    filters: AnalyticsFiltersDto = {},
-  ) {
+  async getActivitiesTimeline(campaignId: string, filters: AnalyticsFiltersDto = {}) {
     const { activities } = await this.tables(campaignId);
 
-    const dateConditions = this.dateConditions(
-      filters,
-      Prisma.sql`a."createdAt"`,
-    );
+    const dateConditions = this.dateConditions(filters, Prisma.sql`a."createdAt"`);
 
     const defaultRange =
-      dateConditions.length === 0
-        ? [Prisma.sql`a."createdAt" >= NOW() - INTERVAL '30 days'`]
-        : [];
+      dateConditions.length === 0 ? [Prisma.sql`a."createdAt" >= NOW() - INTERVAL '30 days'`] : [];
 
     const conditions = [
       ...defaultRange,
       ...dateConditions,
-      ...(filters.territoryId
-        ? [Prisma.sql`a."territoryId" = ${filters.territoryId}`]
-        : []),
+      ...(filters.territoryId ? [Prisma.sql`a."territoryId" = ${filters.territoryId}`] : []),
     ];
 
     const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
@@ -425,10 +382,7 @@ export class AnalyticsService {
     }));
   }
 
-  async getPointsDistribution(
-    campaignId: string,
-    filters: AnalyticsFiltersDto = {},
-  ) {
+  async getPointsDistribution(campaignId: string, filters: AnalyticsFiltersDto = {}) {
     const { users, userTerritories } = await this.tables(campaignId);
 
     const conditions = [
@@ -460,11 +414,7 @@ export class AnalyticsService {
     }));
   }
 
-  async getLeaderboard(
-    campaignId: string,
-    filters: AnalyticsFiltersDto = {},
-    limit?: number,
-  ) {
+  async getLeaderboard(campaignId: string, filters: AnalyticsFiltersDto = {}, limit?: number) {
     const { users, userTerritories } = await this.tables(campaignId);
 
     const conditions = [
@@ -503,18 +453,12 @@ export class AnalyticsService {
     }));
   }
 
-  async getRecentActivities(
-    campaignId: string,
-    filters: AnalyticsFiltersDto = {},
-    limit?: number,
-  ) {
+  async getRecentActivities(campaignId: string, filters: AnalyticsFiltersDto = {}, limit?: number) {
     const { users, activities, activityTypes } = await this.tables(campaignId);
 
     const conditions = [
       ...this.dateConditions(filters, Prisma.sql`a."createdAt"`),
-      ...(filters.territoryId
-        ? [Prisma.sql`a."territoryId" = ${filters.territoryId}`]
-        : []),
+      ...(filters.territoryId ? [Prisma.sql`a."territoryId" = ${filters.territoryId}`] : []),
       ...this.roleCondition(filters, Prisma.sql`u."role"`),
     ];
 
@@ -553,18 +497,13 @@ export class AnalyticsService {
     }));
   }
 
-  async getActivitiesByCategory(
-    campaignId: string,
-    filters: AnalyticsFiltersDto = {},
-  ) {
+  async getActivitiesByCategory(campaignId: string, filters: AnalyticsFiltersDto = {}) {
     const { activities, activityTypes } = await this.tables(campaignId);
 
     const conditions = [
       Prisma.sql`a."status" = 'APPROVED'`,
       ...this.dateConditions(filters, Prisma.sql`a."createdAt"`),
-      ...(filters.territoryId
-        ? [Prisma.sql`a."territoryId" = ${filters.territoryId}`]
-        : []),
+      ...(filters.territoryId ? [Prisma.sql`a."territoryId" = ${filters.territoryId}`] : []),
     ];
 
     const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`

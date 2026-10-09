@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/database/prisma/prisma.service';
-import { CreateUsageDto, UpdatePaymentDto } from './dto';
+import { CreateUsageDto } from './dto';
 import { Decimal } from '@prisma/client/runtime/library';
 
 @Injectable()
@@ -104,7 +104,7 @@ export class BillingService {
 
     const totalAmount = usageRecords.reduce(
       (sum, record) => sum + parseFloat(record.amount.toString()),
-      0,
+      0
     );
 
     const paidAmount = usageRecords
@@ -136,7 +136,7 @@ export class BillingService {
 
     const totalRevenue = usageRecords.reduce(
       (sum, record) => sum + parseFloat(record.amount.toString()),
-      0,
+      0
     );
 
     const paidRevenue = usageRecords

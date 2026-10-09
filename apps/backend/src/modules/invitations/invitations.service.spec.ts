@@ -6,7 +6,6 @@ import { NotFoundException } from '@nestjs/common';
 
 describe('InvitationsService', () => {
   let service: InvitationsService;
-  let prismaService: PrismaService;
 
   const mockPrismaService = {
     campaign: {
@@ -51,7 +50,6 @@ describe('InvitationsService', () => {
     }).compile();
 
     service = module.get<InvitationsService>(InvitationsService);
-    prismaService = module.get<PrismaService>(PrismaService);
   });
 
   afterEach(() => {
@@ -93,11 +91,7 @@ describe('InvitationsService', () => {
 
       mockPrismaService.invitation.create.mockResolvedValue(mockInvitation);
 
-      const result = await service.createWhatsAppInvitation(
-        campaignId,
-        inviterId,
-        dto
-      );
+      const result = await service.createWhatsAppInvitation(campaignId, inviterId, dto);
 
       expect(result).toBeDefined();
       expect(result.invitation).toBeDefined();
@@ -158,11 +152,7 @@ describe('InvitationsService', () => {
         channel: 'WHATSAPP',
       });
 
-      const result = await service.createWhatsAppInvitation(
-        campaignId,
-        inviterId,
-        dto
-      );
+      const result = await service.createWhatsAppInvitation(campaignId, inviterId, dto);
 
       expect(result.message).toBeDefined();
       expect(result.whatsappUrl).toContain('wa.me');
@@ -335,9 +325,7 @@ describe('InvitationsService', () => {
         status: 'ACCEPTED',
       });
 
-      await expect(
-        service.revokeInvitation(campaignId, invitationId, revokerId)
-      ).rejects.toThrow();
+      await expect(service.revokeInvitation(campaignId, invitationId, revokerId)).rejects.toThrow();
     });
 
     it('should not allow revoking other users invitations', async () => {
@@ -356,9 +344,7 @@ describe('InvitationsService', () => {
         status: 'PENDING',
       });
 
-      await expect(
-        service.revokeInvitation(campaignId, invitationId, revokerId)
-      ).rejects.toThrow();
+      await expect(service.revokeInvitation(campaignId, invitationId, revokerId)).rejects.toThrow();
     });
   });
 
@@ -381,9 +367,9 @@ describe('InvitationsService', () => {
 
       mockPrismaService.invitation.findUnique.mockResolvedValue(mockInvitation);
 
-      await expect(
-        service.getInvitationByToken(campaignId, token)
-      ).rejects.toThrow('Invitation has expired');
+      await expect(service.getInvitationByToken(campaignId, token)).rejects.toThrow(
+        'Invitation has expired'
+      );
     });
 
     it('should handle custom expiration dates', async () => {
@@ -439,7 +425,6 @@ describe('InvitationsService', () => {
       const campaignId = 'campaign-1';
       const token = 'test-token';
       const inviterId = 'user-1';
-      const acceptedById = 'user-2';
 
       mockPrismaService.campaign.findUnique.mockResolvedValue({
         id: campaignId,

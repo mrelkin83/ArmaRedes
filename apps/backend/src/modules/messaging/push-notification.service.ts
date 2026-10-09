@@ -29,6 +29,9 @@ export class PushNotificationService {
 
       if (serviceAccountPath) {
         // Load service account from file
+        // La ruta del service account se resuelve en tiempo de ejecucion
+        // desde la configuracion, asi que no puede ser un import estatico.
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
         const serviceAccount = require(serviceAccountPath);
 
         this.firebaseApp = admin.initializeApp({
@@ -66,7 +69,10 @@ export class PushNotificationService {
   /**
    * Send push notification to a single device
    */
-  async sendToDevice(deviceToken: string, payload: PushNotificationPayload): Promise<MessageResult> {
+  async sendToDevice(
+    deviceToken: string,
+    payload: PushNotificationPayload
+  ): Promise<MessageResult> {
     if (!this.enabled || !this.firebaseApp) {
       this.logger.warn('Push notifications disabled, skipping');
       return { success: false, error: 'Push notifications disabled', provider: 'push' };
@@ -112,7 +118,10 @@ export class PushNotificationService {
   /**
    * Send push notification to multiple devices
    */
-  async sendToDevices(deviceTokens: string[], payload: PushNotificationPayload): Promise<MessageResult[]> {
+  async sendToDevices(
+    deviceTokens: string[],
+    payload: PushNotificationPayload
+  ): Promise<MessageResult[]> {
     if (!this.enabled || !this.firebaseApp) {
       this.logger.warn('Push notifications disabled, skipping');
       return deviceTokens.map(() => ({
@@ -146,7 +155,7 @@ export class PushNotificationService {
 
       this.logger.log(`Sent ${response.successCount}/${deviceTokens.length} push notifications`);
 
-      response.responses.forEach((resp, idx) => {
+      response.responses.forEach((resp, _idx) => {
         if (resp.success) {
           results.push({
             success: true,
@@ -255,7 +264,7 @@ export class PushNotificationService {
     deviceToken: string,
     eventTitle: string,
     eventDate: string,
-    eventId: string,
+    eventId: string
   ): Promise<MessageResult> {
     return this.sendToDevice(deviceToken, {
       title: 'Recordatorio de Evento',
@@ -274,7 +283,7 @@ export class PushNotificationService {
   async sendActivityApproved(
     deviceToken: string,
     activityTitle: string,
-    points: number,
+    points: number
   ): Promise<MessageResult> {
     return this.sendToDevice(deviceToken, {
       title: '✅ Actividad Aprobada',
@@ -293,7 +302,7 @@ export class PushNotificationService {
   async sendBadgeEarned(
     deviceToken: string,
     badgeName: string,
-    badgeImageUrl?: string,
+    badgeImageUrl?: string
   ): Promise<MessageResult> {
     return this.sendToDevice(deviceToken, {
       title: '🏆 Nueva Insignia',

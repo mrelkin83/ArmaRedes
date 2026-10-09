@@ -29,7 +29,7 @@ export class MessagingService {
     private whatsAppService: WhatsAppService,
     private smsService: SmsService,
     private emailService: EmailService,
-    private pushService: PushNotificationService,
+    private pushService: PushNotificationService
   ) {}
 
   /**
@@ -39,7 +39,10 @@ export class MessagingService {
    * columna `users.preferences` que no existe, de modo que siempre se
    * devolvían los valores por defecto y la actualización fallaba.
    */
-  async getUserPreferences(campaignId: string, userId: string): Promise<UserNotificationPreferences> {
+  async getUserPreferences(
+    campaignId: string,
+    userId: string
+  ): Promise<UserNotificationPreferences> {
     try {
       const prefs = await this.prisma.notificationPreference.findUnique({
         where: { userId },
@@ -71,7 +74,7 @@ export class MessagingService {
   async updateUserPreferences(
     campaignId: string,
     userId: string,
-    preferences: Partial<UserNotificationPreferences>,
+    preferences: Partial<UserNotificationPreferences>
   ): Promise<UserNotificationPreferences> {
     const current = await this.getUserPreferences(campaignId, userId);
     const updated = { ...current, ...preferences };
@@ -109,7 +112,7 @@ export class MessagingService {
       title: string;
       body: string;
       data?: Record<string, any>;
-    },
+    }
   ): Promise<MessageResult[]> {
     const results: MessageResult[] = [];
 
@@ -138,16 +141,15 @@ export class MessagingService {
 
       // Send through enabled channels
       if (prefs.email && user.email) {
-        const result = await this.emailService.send(
-          user.email,
-          message.title,
-          message.body,
-        );
+        const result = await this.emailService.send(user.email, message.title, message.body);
         results.push(result);
       }
 
       if (prefs.sms && user.phone) {
-        const result = await this.smsService.send(user.phone, `${message.title}\n\n${message.body}`);
+        const result = await this.smsService.send(
+          user.phone,
+          `${message.title}\n\n${message.body}`
+        );
         results.push(result);
       }
 
@@ -185,7 +187,7 @@ export class MessagingService {
     userId: string,
     eventTitle: string,
     eventDate: string,
-    eventLocation?: string,
+    eventLocation?: string
   ): Promise<MessageResult[]> {
     const results: MessageResult[] = [];
 
@@ -202,7 +204,7 @@ export class MessagingService {
           user.email,
           eventTitle,
           eventDate,
-          eventLocation,
+          eventLocation
         );
         results.push(result);
       }
@@ -212,7 +214,7 @@ export class MessagingService {
           user.phone,
           eventTitle,
           eventDate,
-          eventLocation,
+          eventLocation
         );
         results.push(result);
       }
@@ -222,7 +224,7 @@ export class MessagingService {
           user.phone,
           eventTitle,
           eventDate,
-          eventLocation,
+          eventLocation
         );
         results.push(result);
       }
@@ -230,12 +232,7 @@ export class MessagingService {
       if (prefs.push) {
         const deviceTokens = await this.getUserDeviceTokens(campaignId, userId);
         for (const token of deviceTokens) {
-          const result = await this.pushService.sendEventReminder(
-            token,
-            eventTitle,
-            eventDate,
-            '',
-          );
+          const result = await this.pushService.sendEventReminder(token, eventTitle, eventDate, '');
           results.push(result);
         }
       }
@@ -255,7 +252,7 @@ export class MessagingService {
     campaignId: string,
     userId: string,
     activityTitle: string,
-    points: number,
+    points: number
   ): Promise<MessageResult[]> {
     const results: MessageResult[] = [];
 
@@ -272,7 +269,7 @@ export class MessagingService {
           user.email,
           user.fullName,
           activityTitle,
-          points,
+          points
         );
         results.push(result);
       }
@@ -281,7 +278,7 @@ export class MessagingService {
         const result = await this.smsService.sendActivityApproved(
           user.phone,
           activityTitle,
-          points,
+          points
         );
         results.push(result);
       }
@@ -290,7 +287,7 @@ export class MessagingService {
         const result = await this.whatsAppService.sendActivityApproved(
           user.phone,
           activityTitle,
-          points,
+          points
         );
         results.push(result);
       }
@@ -298,11 +295,7 @@ export class MessagingService {
       if (prefs.push) {
         const deviceTokens = await this.getUserDeviceTokens(campaignId, userId);
         for (const token of deviceTokens) {
-          const result = await this.pushService.sendActivityApproved(
-            token,
-            activityTitle,
-            points,
-          );
+          const result = await this.pushService.sendActivityApproved(token, activityTitle, points);
           results.push(result);
         }
       }
@@ -321,7 +314,7 @@ export class MessagingService {
   async sendWelcome(
     campaignId: string,
     userId: string,
-    campaignName: string,
+    campaignName: string
   ): Promise<MessageResult[]> {
     const results: MessageResult[] = [];
 
@@ -330,20 +323,12 @@ export class MessagingService {
       if (!user) return results;
 
       if (user.email) {
-        const result = await this.emailService.sendWelcome(
-          user.email,
-          user.fullName,
-          campaignName,
-        );
+        const result = await this.emailService.sendWelcome(user.email, user.fullName, campaignName);
         results.push(result);
       }
 
       if (user.phone) {
-        const result = await this.smsService.sendWelcome(
-          user.phone,
-          user.fullName,
-          campaignName,
-        );
+        const result = await this.smsService.sendWelcome(user.phone, user.fullName, campaignName);
         results.push(result);
       }
 
@@ -381,7 +366,7 @@ export class MessagingService {
    */
   private async getUser(
     campaignId: string,
-    userId: string,
+    userId: string
   ): Promise<{ email: string; phone: string; fullName: string } | null> {
     const schema = await this.getCampaignSchema(campaignId);
 

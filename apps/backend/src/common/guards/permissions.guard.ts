@@ -8,14 +8,13 @@ import { PermissionsService } from '@/modules/permissions/permissions.service';
 export class PermissionsGuard implements CanActivate {
   constructor(
     private reflector: Reflector,
-    private permissionsService: PermissionsService,
+    private permissionsService: PermissionsService
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const requiredPermissions = this.reflector.getAllAndOverride<string[] | { any: string[] } | { all: string[] }>(
-      PERMISSIONS_KEY,
-      [context.getHandler(), context.getClass()],
-    );
+    const requiredPermissions = this.reflector.getAllAndOverride<
+      string[] | { any: string[] } | { all: string[] }
+    >(PERMISSIONS_KEY, [context.getHandler(), context.getClass()]);
 
     if (!requiredPermissions) {
       return true;
@@ -50,9 +49,7 @@ export class PermissionsGuard implements CanActivate {
       await this.permissionsService.requireAllPermissions(userId, permissions);
       return true;
     } catch (error) {
-      throw new ForbiddenException(
-        `Missing required permissions: ${permissions.join(', ')}`,
-      );
+      throw new ForbiddenException(`Missing required permissions: ${permissions.join(', ')}`);
     }
   }
 
@@ -62,7 +59,7 @@ export class PermissionsGuard implements CanActivate {
       return true;
     } catch (error) {
       throw new ForbiddenException(
-        `At least one of these permissions is required: ${permissions.join(', ')}`,
+        `At least one of these permissions is required: ${permissions.join(', ')}`
       );
     }
   }

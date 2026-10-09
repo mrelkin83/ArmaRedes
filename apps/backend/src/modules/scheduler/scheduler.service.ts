@@ -16,7 +16,7 @@ export class SchedulerService {
     private tenantSchema: TenantSchemaService,
     private eventRemindersService: EventRemindersService,
     private gamificationService: GamificationService,
-    private notificationsService: NotificationsService,
+    private notificationsService: NotificationsService
   ) {}
 
   /**
@@ -37,13 +37,11 @@ export class SchedulerService {
           const result = await this.eventRemindersService.processPendingReminders(campaign.id);
 
           if (result.processed > 0) {
-            this.logger.log(
-              `Campaign ${campaign.id}: Processed ${result.processed} reminders`,
-            );
+            this.logger.log(`Campaign ${campaign.id}: Processed ${result.processed} reminders`);
           }
         } catch (error: any) {
           this.logger.error(
-            `Failed to process reminders for campaign ${campaign.id}: ${error?.message || 'Unknown error'}`,
+            `Failed to process reminders for campaign ${campaign.id}: ${error?.message || 'Unknown error'}`
           );
         }
       }
@@ -72,14 +70,16 @@ export class SchedulerService {
           await this.sendWitnessNotifications(campaign.id, 24);
         } catch (error: any) {
           this.logger.error(
-            `Failed to send 24h notifications for campaign ${campaign.id}: ${error?.message || 'Unknown error'}`,
+            `Failed to send 24h notifications for campaign ${campaign.id}: ${error?.message || 'Unknown error'}`
           );
         }
       }
 
       this.logger.log('24h witness notifications completed');
     } catch (error: any) {
-      this.logger.error(`24h witness notifications cron failed: ${error?.message || 'Unknown error'}`);
+      this.logger.error(
+        `24h witness notifications cron failed: ${error?.message || 'Unknown error'}`
+      );
     }
   }
 
@@ -101,14 +101,16 @@ export class SchedulerService {
           await this.sendWitnessNotifications(campaign.id, 1);
         } catch (error: any) {
           this.logger.error(
-            `Failed to send 1h notifications for campaign ${campaign.id}: ${error?.message || 'Unknown error'}`,
+            `Failed to send 1h notifications for campaign ${campaign.id}: ${error?.message || 'Unknown error'}`
           );
         }
       }
 
       this.logger.log('1h witness notifications completed');
     } catch (error: any) {
-      this.logger.error(`1h witness notifications cron failed: ${error?.message || 'Unknown error'}`);
+      this.logger.error(
+        `1h witness notifications cron failed: ${error?.message || 'Unknown error'}`
+      );
     }
   }
 
@@ -130,14 +132,16 @@ export class SchedulerService {
           await this.updateLeaderboard(campaign.id, 'daily');
         } catch (error: any) {
           this.logger.error(
-            `Failed to update daily leaderboard for campaign ${campaign.id}: ${error?.message || 'Unknown error'}`,
+            `Failed to update daily leaderboard for campaign ${campaign.id}: ${error?.message || 'Unknown error'}`
           );
         }
       }
 
       this.logger.log('Daily leaderboard update completed');
     } catch (error: any) {
-      this.logger.error(`Daily leaderboard update cron failed: ${error?.message || 'Unknown error'}`);
+      this.logger.error(
+        `Daily leaderboard update cron failed: ${error?.message || 'Unknown error'}`
+      );
     }
   }
 
@@ -159,14 +163,16 @@ export class SchedulerService {
           await this.updateLeaderboard(campaign.id, 'weekly');
         } catch (error: any) {
           this.logger.error(
-            `Failed to update weekly leaderboard for campaign ${campaign.id}: ${error?.message || 'Unknown error'}`,
+            `Failed to update weekly leaderboard for campaign ${campaign.id}: ${error?.message || 'Unknown error'}`
           );
         }
       }
 
       this.logger.log('Weekly leaderboard update completed');
     } catch (error: any) {
-      this.logger.error(`Weekly leaderboard update cron failed: ${error?.message || 'Unknown error'}`);
+      this.logger.error(
+        `Weekly leaderboard update cron failed: ${error?.message || 'Unknown error'}`
+      );
     }
   }
 
@@ -189,20 +195,20 @@ export class SchedulerService {
           const deleted = await this.deleteOldNotifications(campaign.id, daysToKeep);
 
           if (deleted > 0) {
-            this.logger.log(
-              `Campaign ${campaign.id}: Deleted ${deleted} old notifications`,
-            );
+            this.logger.log(`Campaign ${campaign.id}: Deleted ${deleted} old notifications`);
           }
         } catch (error: any) {
           this.logger.error(
-            `Failed to clean notifications for campaign ${campaign.id}: ${error?.message || 'Unknown error'}`,
+            `Failed to clean notifications for campaign ${campaign.id}: ${error?.message || 'Unknown error'}`
           );
         }
       }
 
       this.logger.log('Old notifications cleanup completed');
     } catch (error: any) {
-      this.logger.error(`Old notifications cleanup cron failed: ${error?.message || 'Unknown error'}`);
+      this.logger.error(
+        `Old notifications cleanup cron failed: ${error?.message || 'Unknown error'}`
+      );
     }
   }
 
@@ -225,7 +231,7 @@ export class SchedulerService {
           await this.sendReengagementMessages(campaign.id, inactiveDays);
         } catch (error: any) {
           this.logger.error(
-            `Failed to send re-engagement for campaign ${campaign.id}: ${error?.message || 'Unknown error'}`,
+            `Failed to send re-engagement for campaign ${campaign.id}: ${error?.message || 'Unknown error'}`
           );
         }
       }
@@ -293,7 +299,7 @@ export class SchedulerService {
     `);
 
     this.logger.log(
-      `Campaign ${campaignId}: Found ${witnesses.length} witnesses to notify (${hoursBefore}h before)`,
+      `Campaign ${campaignId}: Found ${witnesses.length} witnesses to notify (${hoursBefore}h before)`
     );
 
     for (const witness of witnesses) {
@@ -326,7 +332,7 @@ export class SchedulerService {
         this.logger.log(`Witness ${witness.id} notified successfully`);
       } catch (error: any) {
         this.logger.error(
-          `Failed to notify witness ${witness.id}: ${error?.message || 'Unknown error'}`,
+          `Failed to notify witness ${witness.id}: ${error?.message || 'Unknown error'}`
         );
       }
     }
@@ -336,7 +342,8 @@ export class SchedulerService {
    * Generate witness notification message
    */
   private generateWitnessMessage(witness: any, hoursBefore: number): string {
-    const timeText = hoursBefore === 24 ? 'mañana' : `en ${hoursBefore} hora${hoursBefore > 1 ? 's' : ''}`;
+    const timeText =
+      hoursBefore === 24 ? 'mañana' : `en ${hoursBefore} hora${hoursBefore > 1 ? 's' : ''}`;
 
     return `Hola ${witness.fullName}, recordatorio de tu asignación como testigo electoral ${timeText} en ${witness.centerName}, mesa ${witness.postName}. Por favor confirma tu asistencia.`;
   }
@@ -358,7 +365,8 @@ export class SchedulerService {
     }
 
     // Get top users by points in the period
-    const topUsers = await this.prisma.$queryRawUnsafe(`
+    const topUsers = (await this.prisma.$queryRawUnsafe(
+      `
       SELECT
         u.id,
         u."fullName",
@@ -371,10 +379,12 @@ export class SchedulerService {
       GROUP BY u.id, u."fullName"
       ORDER BY points DESC
       LIMIT 20
-    `, startDate) as any[];
+    `,
+      startDate
+    )) as any[];
 
     this.logger.log(
-      `Campaign ${campaignId}: Updated ${period} leaderboard with ${topUsers.length} users`,
+      `Campaign ${campaignId}: Updated ${period} leaderboard with ${topUsers.length} users`
     );
 
     // In a real implementation, you might store this in a cache (Redis)
@@ -393,13 +403,16 @@ export class SchedulerService {
     cutoffDate.setDate(cutoffDate.getDate() - daysToKeep);
 
     // Delete old read notifications
-    const result = await this.prisma.$executeRawUnsafe(`
+    const result = await this.prisma.$executeRawUnsafe(
+      `
       DELETE FROM "${schema}"."notifications"
       WHERE "createdAt" < $1
         AND "readAt" IS NOT NULL
-    `, cutoffDate);
+    `,
+      cutoffDate
+    );
 
-    return result as number || 0;
+    return (result as number) || 0;
   }
 
   /**
@@ -412,7 +425,8 @@ export class SchedulerService {
     cutoffDate.setDate(cutoffDate.getDate() - inactiveDays);
 
     // Get inactive users (no activities in last X days)
-    const inactiveUsers = await this.prisma.$queryRawUnsafe(`
+    const inactiveUsers = (await this.prisma.$queryRawUnsafe(
+      `
       SELECT
         u.id,
         u."fullName",
@@ -425,11 +439,11 @@ export class SchedulerService {
       GROUP BY u.id, u."fullName", u.email
       HAVING MAX(a."completedAt") < $1 OR MAX(a."completedAt") IS NULL
       LIMIT 50
-    `, cutoffDate) as any[];
+    `,
+      cutoffDate
+    )) as any[];
 
-    this.logger.log(
-      `Campaign ${campaignId}: Found ${inactiveUsers.length} inactive users`,
-    );
+    this.logger.log(`Campaign ${campaignId}: Found ${inactiveUsers.length} inactive users`);
 
     for (const user of inactiveUsers) {
       try {
@@ -448,7 +462,7 @@ export class SchedulerService {
         });
       } catch (error: any) {
         this.logger.error(
-          `Failed to send re-engagement to user ${user.id}: ${error?.message || 'Unknown error'}`,
+          `Failed to send re-engagement to user ${user.id}: ${error?.message || 'Unknown error'}`
         );
       }
     }

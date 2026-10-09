@@ -1,5 +1,12 @@
 import { Controller, Get, Param, Query, Req, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery, ApiParam, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOperation,
+  ApiQuery,
+  ApiParam,
+  ApiResponse,
+} from '@nestjs/swagger';
 import { GenealogyService } from './genealogy.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -26,7 +33,7 @@ export class GenealogyController {
     ROLES.COORDINADOR,
     ROLES.ACTIVISTA,
     ROLES.TESTIGO_ELECTORAL,
-    ROLES.AUDITOR,
+    ROLES.AUDITOR
   )
   @ApiOperation({
     summary: '🔴 Obtener Árbol Genealógico',
@@ -84,14 +91,15 @@ export class GenealogyController {
   @Roles(ROLES.CAMPAIGN_ADMIN, ROLES.COMANDO_CENTRAL, ROLES.LIDER_NODO)
   @ApiOperation({
     summary: 'Obtener árbol de otro usuario (Admin/Leader)',
-    description: 'Permite a administradores y líderes ver el árbol genealógico de cualquier usuario',
+    description:
+      'Permite a administradores y líderes ver el árbol genealógico de cualquier usuario',
   })
   @ApiParam({ name: 'userId', description: 'ID del usuario', type: String })
   @ApiQuery({ name: 'maxDepth', required: false, type: Number })
   async getUserTree(
     @Req() req: any,
     @Param('userId') userId: string,
-    @Query('maxDepth') maxDepth?: string,
+    @Query('maxDepth') maxDepth?: string
   ) {
     const { campaignId } = req.user;
     const depth = maxDepth ? parseInt(maxDepth, 10) : 5;
@@ -107,7 +115,7 @@ export class GenealogyController {
     ROLES.COORDINADOR,
     ROLES.ACTIVISTA,
     ROLES.TESTIGO_ELECTORAL,
-    ROLES.AUDITOR,
+    ROLES.AUDITOR
   )
   @ApiOperation({
     summary: '📊 Estadísticas Genealógicas',
@@ -133,9 +141,7 @@ export class GenealogyController {
         totalPoints: 15000,
         activeMembers: 98,
         growthRate: { daily: 3, weekly: 15, monthly: 45 },
-        branchStats: [
-          { childName: 'María García', descendantCount: 50, totalPoints: 7500 },
-        ],
+        branchStats: [{ childName: 'María García', descendantCount: 50, totalPoints: 7500 }],
       },
     },
   })
@@ -161,7 +167,7 @@ export class GenealogyController {
     ROLES.COORDINADOR,
     ROLES.ACTIVISTA,
     ROLES.TESTIGO_ELECTORAL,
-    ROLES.AUDITOR,
+    ROLES.AUDITOR
   )
   @ApiOperation({
     summary: 'Ruta Genealógica',
@@ -191,7 +197,7 @@ export class GenealogyController {
     ROLES.COORDINADOR,
     ROLES.ACTIVISTA,
     ROLES.TESTIGO_ELECTORAL,
-    ROLES.AUDITOR,
+    ROLES.AUDITOR
   )
   @ApiOperation({
     summary: 'Buscar en Árbol Genealógico',

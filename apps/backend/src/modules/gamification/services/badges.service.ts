@@ -52,7 +52,7 @@ export class BadgesService {
       // Verificar si cumple el requisito
       const meetsRequirement = await this.checkBadgeRequirement(
         userId,
-        badge.requirement as unknown as BadgeRequirement,
+        badge.requirement as unknown as BadgeRequirement
       );
 
       if (meetsRequirement) {
@@ -79,7 +79,7 @@ export class BadgesService {
    */
   private async checkBadgeRequirement(
     userId: string,
-    requirement: BadgeRequirement,
+    requirement: BadgeRequirement
   ): Promise<boolean> {
     const { type, count } = requirement;
 
@@ -221,7 +221,7 @@ export class BadgesService {
    */
   private async getBadgeRequirementProgress(
     userId: string,
-    requirement: BadgeRequirement,
+    requirement: BadgeRequirement
   ): Promise<number> {
     const { type } = requirement;
 

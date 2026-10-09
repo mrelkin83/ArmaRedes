@@ -67,9 +67,10 @@ export class SmsService {
     to: string,
     eventTitle: string,
     eventDate: string,
-    eventLocation?: string,
+    eventLocation?: string
   ): Promise<MessageResult> {
-    const message = `🗓️ Recordatorio de Evento\n\n` +
+    const message =
+      `🗓️ Recordatorio de Evento\n\n` +
       `${eventTitle}\n` +
       `📅 ${eventDate}\n` +
       `${eventLocation ? `📍 ${eventLocation}\n` : ''}` +
@@ -84,9 +85,10 @@ export class SmsService {
   async sendActivityApproved(
     to: string,
     activityTitle: string,
-    points: number,
+    points: number
   ): Promise<MessageResult> {
-    const message = `✅ ¡Actividad Aprobada!\n\n` +
+    const message =
+      `✅ ¡Actividad Aprobada!\n\n` +
       `${activityTitle}\n` +
       `Has ganado ${points} puntos.\n\n` +
       `¡Sigue así!`;
@@ -98,7 +100,8 @@ export class SmsService {
    * Send welcome message
    */
   async sendWelcome(to: string, userName: string, campaignName: string): Promise<MessageResult> {
-    const message = `¡Bienvenido/a ${userName}!\n\n` +
+    const message =
+      `¡Bienvenido/a ${userName}!\n\n` +
       `Te has unido a ${campaignName}.\n` +
       `Comienza a participar en actividades y ganar puntos.\n\n` +
       `¡Mucho éxito!`;
@@ -112,9 +115,10 @@ export class SmsService {
   async sendRsvpConfirmation(
     to: string,
     eventTitle: string,
-    eventDate: string,
+    eventDate: string
   ): Promise<MessageResult> {
-    const message = `✅ Confirmación de Asistencia\n\n` +
+    const message =
+      `✅ Confirmación de Asistencia\n\n` +
       `Has confirmado tu asistencia a:\n` +
       `${eventTitle}\n` +
       `📅 ${eventDate}\n\n` +

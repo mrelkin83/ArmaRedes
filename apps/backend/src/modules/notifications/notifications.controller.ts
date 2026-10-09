@@ -1,14 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  Query,
-  Request,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
 import { CreateNotificationDto, UpdateNotificationPreferencesDto } from './dto';
@@ -23,7 +13,7 @@ export class NotificationsController {
   @ApiResponse({ status: 201, description: 'Notificación creada' })
   create(
     @Param('campaignId') campaignId: string,
-    @Body() createNotificationDto: CreateNotificationDto,
+    @Body() createNotificationDto: CreateNotificationDto
   ) {
     return this.notificationsService.create(campaignId, createNotificationDto);
   }
@@ -41,7 +31,7 @@ export class NotificationsController {
     @Query('isRead') isRead?: string,
     @Query('type') type?: string,
     @Query('limit') limit?: string,
-    @Query('offset') offset?: string,
+    @Query('offset') offset?: string
   ) {
     return this.notificationsService.findAll(campaignId, req.user.userId, {
       isRead: isRead === 'true' ? true : isRead === 'false' ? false : undefined,
@@ -71,12 +61,12 @@ export class NotificationsController {
   updatePreferences(
     @Param('campaignId') campaignId: string,
     @Request() req: any,
-    @Body() updatePreferencesDto: UpdateNotificationPreferencesDto,
+    @Body() updatePreferencesDto: UpdateNotificationPreferencesDto
   ) {
     return this.notificationsService.updatePreferences(
       campaignId,
       req.user.userId,
-      updatePreferencesDto,
+      updatePreferencesDto
     );
   }
 
@@ -93,7 +83,7 @@ export class NotificationsController {
   markAsRead(
     @Param('campaignId') campaignId: string,
     @Param('id') id: string,
-    @Request() req: any,
+    @Request() req: any
   ) {
     return this.notificationsService.markAsRead(campaignId, id, req.user.userId);
   }
@@ -108,11 +98,7 @@ export class NotificationsController {
   @Delete(':id')
   @ApiOperation({ summary: 'Eliminar notificación' })
   @ApiResponse({ status: 200, description: 'Notificación eliminada' })
-  remove(
-    @Param('campaignId') campaignId: string,
-    @Param('id') id: string,
-    @Request() req: any,
-  ) {
+  remove(@Param('campaignId') campaignId: string, @Param('id') id: string, @Request() req: any) {
     return this.notificationsService.delete(campaignId, id, req.user.userId);
   }
 }

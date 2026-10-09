@@ -6,7 +6,7 @@ import { PointsService } from './points.service';
 export class RanksService {
   constructor(
     private prisma: PrismaService,
-    private pointsService: PointsService,
+    private pointsService: PointsService
   ) {}
 
   /**
@@ -91,7 +91,7 @@ export class RanksService {
           {
             previousRank: previousRank.name,
             newRank: newRank.name,
-          },
+          }
         );
       }
 
@@ -213,7 +213,7 @@ export class RanksService {
           rank,
           userCount: count,
         };
-      }),
+      })
     );
 
     const totalUsers = distribution.reduce((sum, item) => sum + item.userCount, 0);

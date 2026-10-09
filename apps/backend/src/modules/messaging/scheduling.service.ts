@@ -14,7 +14,7 @@ export class SchedulingService {
     private prisma: PrismaService,
     private tenantSchema: TenantSchemaService,
     private messagingService: MessagingService,
-    private eventRemindersService: EventRemindersService,
+    private eventRemindersService: EventRemindersService
   ) {}
 
   /**
@@ -36,7 +36,9 @@ export class SchedulingService {
           const result = await this.eventRemindersService.processPendingReminders(campaign.id);
           this.logger.log(`Processed ${result.processed} reminders for campaign ${campaign.name}`);
         } catch (error: any) {
-          this.logger.error(`Failed to process reminders for campaign ${campaign.id}: ${error?.message}`);
+          this.logger.error(
+            `Failed to process reminders for campaign ${campaign.id}: ${error?.message}`
+          );
         }
       }
     } catch (error: any) {
@@ -78,22 +80,21 @@ export class SchedulingService {
             const stats = await this.getUserDailyStats(schema, user.id);
 
             if (stats.activitiesCompleted > 0 || stats.pointsEarned > 0) {
-              await this.messagingService.sendNotification(
-                campaign.id,
-                user.id,
-                'system',
-                {
-                  title: 'Resumen Diario',
-                  body: `Hoy completaste ${stats.activitiesCompleted} actividades y ganaste ${stats.pointsEarned} puntos. ¡Sigue así!`,
-                  data: stats,
-                },
-              );
+              await this.messagingService.sendNotification(campaign.id, user.id, 'system', {
+                title: 'Resumen Diario',
+                body: `Hoy completaste ${stats.activitiesCompleted} actividades y ganaste ${stats.pointsEarned} puntos. ¡Sigue así!`,
+                data: stats,
+              });
             }
           }
 
-          this.logger.log(`Sent daily summaries to ${users.length} users in campaign ${campaign.id}`);
+          this.logger.log(
+            `Sent daily summaries to ${users.length} users in campaign ${campaign.id}`
+          );
         } catch (error: any) {
-          this.logger.error(`Failed to send summaries for campaign ${campaign.id}: ${error?.message}`);
+          this.logger.error(
+            `Failed to send summaries for campaign ${campaign.id}: ${error?.message}`
+          );
         }
       }
     } catch (error: any) {
@@ -126,7 +127,9 @@ export class SchedulingService {
 
           this.logger.log(`Deleted old notifications for campaign ${campaign.id}`);
         } catch (error: any) {
-          this.logger.error(`Failed to cleanup notifications for campaign ${campaign.id}: ${error?.message}`);
+          this.logger.error(
+            `Failed to cleanup notifications for campaign ${campaign.id}: ${error?.message}`
+          );
         }
       }
     } catch (error: any) {
@@ -178,20 +181,19 @@ export class SchedulingService {
             .join('\n');
 
           for (const user of users) {
-            await this.messagingService.sendNotification(
-              campaign.id,
-              user.id,
-              'gamification',
-              {
-                title: 'Leaderboard Semanal',
-                body: `🏆 Top 10 de ${campaign.name}:\n\n${leaderboardText}`,
-              },
-            );
+            await this.messagingService.sendNotification(campaign.id, user.id, 'gamification', {
+              title: 'Leaderboard Semanal',
+              body: `🏆 Top 10 de ${campaign.name}:\n\n${leaderboardText}`,
+            });
           }
 
-          this.logger.log(`Sent leaderboard updates to ${users.length} users in campaign ${campaign.id}`);
+          this.logger.log(
+            `Sent leaderboard updates to ${users.length} users in campaign ${campaign.id}`
+          );
         } catch (error: any) {
-          this.logger.error(`Failed to send leaderboard for campaign ${campaign.id}: ${error?.message}`);
+          this.logger.error(
+            `Failed to send leaderboard for campaign ${campaign.id}: ${error?.message}`
+          );
         }
       }
     } catch (error: any) {
@@ -228,20 +230,19 @@ export class SchedulingService {
           `);
 
           for (const user of inactiveUsers) {
-            await this.messagingService.sendNotification(
-              campaign.id,
-              user.id,
-              'system',
-              {
-                title: '¡Te extrañamos!',
-                body: `Hace ${this.getDaysSince(user.lastActiveAt)} días que no te vemos. Hay nuevas actividades esperándote. ¡Vuelve y sigue sumando puntos!`,
-              },
-            );
+            await this.messagingService.sendNotification(campaign.id, user.id, 'system', {
+              title: '¡Te extrañamos!',
+              body: `Hace ${this.getDaysSince(user.lastActiveAt)} días que no te vemos. Hay nuevas actividades esperándote. ¡Vuelve y sigue sumando puntos!`,
+            });
           }
 
-          this.logger.log(`Sent re-engagement messages to ${inactiveUsers.length} users in campaign ${campaign.id}`);
+          this.logger.log(
+            `Sent re-engagement messages to ${inactiveUsers.length} users in campaign ${campaign.id}`
+          );
         } catch (error: any) {
-          this.logger.error(`Failed to send re-engagement for campaign ${campaign.id}: ${error?.message}`);
+          this.logger.error(
+            `Failed to send re-engagement for campaign ${campaign.id}: ${error?.message}`
+          );
         }
       }
     } catch (error: any) {

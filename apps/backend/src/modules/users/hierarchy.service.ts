@@ -16,7 +16,7 @@ export class HierarchyService {
   async canManageUser(
     schemaName: string,
     managerId: string,
-    targetUserId: string,
+    targetUserId: string
   ): Promise<boolean> {
     return this.prisma.withSchema(schemaName, async () => {
       // Get manager info
@@ -37,10 +37,7 @@ export class HierarchyService {
       // La administración de la campaña gestiona a cualquier usuario, no sólo
       // a su descendencia: antes un CAMPAIGN_ADMIN podía crear usuarios pero no
       // editarlos ni eliminarlos, porque no eran sus reclutados.
-      if (
-        manager.role === Role.CAMPAIGN_ADMIN ||
-        manager.role === Role.COMANDO_CENTRAL
-      ) {
+      if (manager.role === Role.CAMPAIGN_ADMIN || manager.role === Role.COMANDO_CENTRAL) {
         return true;
       }
 
@@ -183,7 +180,7 @@ export class HierarchyService {
       } else {
         // Find parent (user with depth - 1 that recruited this one)
         const parent = subordinates.find(
-          (p) => p.id === user.recruitedBy && p.depth === user.depth - 1,
+          (p) => p.id === user.recruitedBy && p.depth === user.depth - 1
         );
         if (parent) {
           const parentNode = map.get(parent.id);
@@ -203,7 +200,7 @@ export class HierarchyService {
   async createHierarchyClosures(
     schemaName: string,
     userId: string,
-    recruiterId: string,
+    recruiterId: string
   ): Promise<void> {
     await this.prisma.withSchema(schemaName, async () => {
       // Self-reference (depth 0)
@@ -262,7 +259,7 @@ export class HierarchyService {
   async validateCanManage(
     schemaName: string,
     managerId: string,
-    targetUserId: string,
+    targetUserId: string
   ): Promise<void> {
     const canManage = await this.canManageUser(schemaName, managerId, targetUserId);
     if (!canManage) {

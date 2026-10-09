@@ -54,7 +54,7 @@ export class TenantSchemaService {
     }
 
     const rows = await this.prisma.$queryRaw<Array<{ schema: string | null }>>(
-      Prisma.sql`SELECT current_schema() AS schema`,
+      Prisma.sql`SELECT current_schema() AS schema`
     );
 
     this.defaultSchema = this.assertSafeIdentifier(rows[0]?.schema || 'public');
@@ -104,8 +104,7 @@ export class TenantSchemaService {
     }
 
     const schemaName =
-      this.cache.get(campaignId) ??
-      (await this.resolve(campaign.id, campaign.schemaName));
+      this.cache.get(campaignId) ?? (await this.resolve(campaign.id, campaign.schemaName));
 
     this.cache.set(campaignId, schemaName);
 
@@ -143,10 +142,7 @@ export class TenantSchemaService {
     return identifier;
   }
 
-  private async resolve(
-    campaignId: string,
-    declaredSchema: string | null,
-  ): Promise<string> {
+  private async resolve(campaignId: string, declaredSchema: string | null): Promise<string> {
     const fallback = await this.getDefaultSchema();
 
     if (declaredSchema && this.isSafe(declaredSchema)) {
@@ -161,7 +157,7 @@ export class TenantSchemaService {
 
     this.logger.warn(
       `Campaña ${campaignId}: el schema "${declaredSchema ?? ''}" no está ` +
-        `aprovisionado; se usará "${fallback}".`,
+        `aprovisionado; se usará "${fallback}".`
     );
 
     await this.persistSchemaName(campaignId, fallback);
@@ -187,16 +183,13 @@ export class TenantSchemaService {
           WHERE table_schema = ${schemaName}
             AND table_name = ${TenantSchemaService.PROBE_TABLE}
         ) AS "exists"
-      `,
+      `
     );
 
     return rows[0]?.exists === true;
   }
 
-  private async persistSchemaName(
-    campaignId: string,
-    schemaName: string,
-  ): Promise<void> {
+  private async persistSchemaName(campaignId: string, schemaName: string): Promise<void> {
     try {
       await this.prisma.campaign.update({
         where: { id: campaignId },
@@ -208,7 +201,7 @@ export class TenantSchemaService {
       this.logger.debug(
         `No se pudo persistir schemaName de ${campaignId}: ${
           error instanceof Error ? error.message : error
-        }`,
+        }`
       );
     }
   }

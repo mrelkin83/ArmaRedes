@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query, Request, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { PointsService } from './services/points.service';
 import { RanksService } from './services/ranks.service';
@@ -14,7 +14,7 @@ export class GamificationController {
   constructor(
     private pointsService: PointsService,
     private ranksService: RanksService,
-    private badgesService: BadgesService,
+    private badgesService: BadgesService
   ) {}
 
   // ============ PROFILE ============
@@ -48,7 +48,7 @@ export class GamificationController {
   async getPointsHistory(
     @Request() req: any,
     @Query('limit', new OptionalIntPipe({ min: 1, max: 200 })) limit?: number,
-    @Query('offset', new OptionalIntPipe({ min: 0 })) offset?: number,
+    @Query('offset', new OptionalIntPipe({ min: 0 })) offset?: number
   ) {
     const userId = req.user?.userId || 'test-user-id';
     return this.pointsService.getTransactionHistory(userId, limit, offset);
@@ -59,7 +59,7 @@ export class GamificationController {
   @ApiResponse({ status: 200, description: 'Top usuarios por puntos' })
   async getLeaderboard(
     @Query('limit', new OptionalIntPipe({ min: 1, max: 200 })) limit?: number,
-    @Query('territoryId') territoryId?: string,
+    @Query('territoryId') territoryId?: string
   ) {
     return this.pointsService.getLeaderboard(limit, territoryId);
   }
@@ -67,10 +67,7 @@ export class GamificationController {
   @Get('ranking')
   @ApiOperation({ summary: 'Obtener posición del usuario en el leaderboard' })
   @ApiResponse({ status: 200, description: 'Posición del usuario' })
-  async getUserRanking(
-    @Request() req: any,
-    @Query('territoryId') territoryId?: string,
-  ) {
+  async getUserRanking(@Request() req: any, @Query('territoryId') territoryId?: string) {
     const userId = req.user?.userId || 'test-user-id';
     return this.pointsService.getUserRanking(userId, territoryId);
   }
@@ -96,7 +93,7 @@ export class GamificationController {
   @ApiResponse({ status: 200, description: 'Usuarios del rango' })
   async getUsersByRank(
     @Param('rankId') rankId: string,
-    @Query('limit', new OptionalIntPipe({ min: 1, max: 200 })) limit?: number,
+    @Query('limit', new OptionalIntPipe({ min: 1, max: 200 })) limit?: number
   ) {
     return this.ranksService.getUsersByRank(rankId, limit);
   }

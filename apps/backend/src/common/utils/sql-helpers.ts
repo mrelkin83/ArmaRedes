@@ -52,10 +52,7 @@ export function createSchemaIdentifier(schemaName: string): Prisma.Sql {
  * @param tableName - The table name
  * @returns Prisma.Sql object for safe table reference
  */
-export function createTableReference(
-  schemaName: string,
-  tableName: string,
-): Prisma.Sql {
+export function createTableReference(schemaName: string, tableName: string): Prisma.Sql {
   const validatedSchema = validateSchemaName(schemaName);
   const validatedTable = validateTableName(tableName);
   return Prisma.raw(`"${validatedSchema}"."${validatedTable}"`);

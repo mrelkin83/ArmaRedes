@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from './auth.service';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/database/prisma/prisma.service';
 import { TenantSchemaService } from '@/database/prisma/tenant-schema.service';
 import { RedisService } from '@/database/redis/redis.service';
@@ -11,10 +12,6 @@ import { LoginDto, RegisterDto } from './dto';
 
 describe('AuthService', () => {
   let service: AuthService;
-  let prismaService: PrismaService;
-  let jwtService: JwtService;
-  let redisService: RedisService;
-  let configService: ConfigService;
 
   const mockPrismaService = {
     superAdminUser: {
@@ -60,7 +57,9 @@ describe('AuthService', () => {
           provide: TenantSchemaService,
           useValue: {
             getSchemaName: jest.fn().mockResolvedValue('public'),
-            tableRef: jest.fn().mockImplementation((_c, table) => require('@prisma/client').Prisma.raw(`"public"."${table}"`)),
+            tableRef: jest
+              .fn()
+              .mockImplementation((_c, table) => Prisma.raw(`"public"."${table}"`)),
           },
         },
         { provide: JwtService, useValue: mockJwtService },
@@ -70,10 +69,6 @@ describe('AuthService', () => {
     }).compile();
 
     service = module.get<AuthService>(AuthService);
-    prismaService = module.get<PrismaService>(PrismaService);
-    jwtService = module.get<JwtService>(JwtService);
-    redisService = module.get<RedisService>(RedisService);
-    configService = module.get<ConfigService>(ConfigService);
   });
 
   afterEach(() => {

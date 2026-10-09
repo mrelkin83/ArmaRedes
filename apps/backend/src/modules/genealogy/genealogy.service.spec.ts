@@ -37,10 +37,7 @@ describe('GenealogyService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        GenealogyService,
-        { provide: PrismaService, useValue: mockPrismaService },
-      ],
+      providers: [GenealogyService, { provide: PrismaService, useValue: mockPrismaService }],
     }).compile();
 
     service = module.get<GenealogyService>(GenealogyService);
@@ -73,9 +70,7 @@ describe('GenealogyService', () => {
       mockPrismaService.user.count
         .mockResolvedValueOnce(1) // directChildren raíz
         .mockResolvedValue(0);
-      mockPrismaService.user.findMany
-        .mockResolvedValueOnce([child])
-        .mockResolvedValue([]);
+      mockPrismaService.user.findMany.mockResolvedValueOnce([child]).mockResolvedValue([]);
 
       const tree = await service.getTree('campaign-1', 'user-1');
 
@@ -88,9 +83,7 @@ describe('GenealogyService', () => {
     it('lanza NotFound si el usuario no existe', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(null);
 
-      await expect(service.getTree('campaign-1', 'missing')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.getTree('campaign-1', 'missing')).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -104,9 +97,7 @@ describe('GenealogyService', () => {
       });
       const root = buildUser();
 
-      mockPrismaService.user.findUnique
-        .mockResolvedValueOnce(child)
-        .mockResolvedValueOnce(root);
+      mockPrismaService.user.findUnique.mockResolvedValueOnce(child).mockResolvedValueOnce(root);
       mockPrismaService.userHierarchyClosure.count.mockResolvedValue(0);
       mockPrismaService.user.count.mockResolvedValue(0);
 

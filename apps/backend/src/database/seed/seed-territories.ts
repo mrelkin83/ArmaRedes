@@ -29,7 +29,9 @@ async function seedTerritories() {
 
   if (!campaignId) {
     console.error('Error: CAMPAIGN_ID environment variable is required');
-    console.log('Usage: CAMPAIGN_ID=<campaign-id> pnpm ts-node src/database/seed/seed-territories.ts');
+    console.log(
+      'Usage: CAMPAIGN_ID=<campaign-id> pnpm ts-node src/database/seed/seed-territories.ts'
+    );
     process.exit(1);
   }
 
@@ -54,7 +56,7 @@ async function seedTerritories() {
     // Fetch departments from API Colombia
     console.log('\nFetching departments from API Colombia...');
     const deptResponse = await axios.get<DaneDepartamento[]>(
-      'https://api-colombia.com/api/v1/Department',
+      'https://api-colombia.com/api/v1/Department'
     );
     const departments = deptResponse.data;
     console.log(`Found ${departments.length} departments`);
@@ -66,7 +68,7 @@ async function seedTerritories() {
       console.log(`\nProcessing department: ${dept.nombre} (${dept.codigo})`);
 
       // Create department
-      const deptTerritory = await prisma.$executeRawUnsafe(`
+      await prisma.$executeRawUnsafe(`
         INSERT INTO "${campaign.schemaName}"."Territory" ("id", "type", "name", "code", "parentId", "polygon")
         VALUES (gen_random_uuid(), 'DEPARTAMENTO', '${dept.nombre.replace(/'/g, "''")}', '${dept.codigo}', NULL, NULL)
         ON CONFLICT ("code") DO UPDATE SET "name" = EXCLUDED."name"
@@ -76,7 +78,7 @@ async function seedTerritories() {
       // Fetch municipalities for this department
       try {
         const munResponse = await axios.get<DaneMunicipio[]>(
-          `https://api-colombia.com/api/v1/Department/${dept.codigo}/cities`,
+          `https://api-colombia.com/api/v1/Department/${dept.codigo}/cities`
         );
         const municipalities = munResponse.data;
 
@@ -95,7 +97,10 @@ async function seedTerritories() {
 
         totalMunicipalities += municipalities.length;
       } catch (error) {
-        console.error(`  Error fetching municipalities for ${dept.nombre}:`, error instanceof Error ? error.message : String(error));
+        console.error(
+          `  Error fetching municipalities for ${dept.nombre}:`,
+          error instanceof Error ? error.message : String(error)
+        );
       }
 
       // Small delay to avoid rate limiting
@@ -115,8 +120,7 @@ async function seedTerritories() {
 }
 
 // Run the seed
-seedTerritories()
-  .catch((error) => {
-    console.error('Fatal error:', error);
-    process.exit(1);
-  });
+seedTerritories().catch((error) => {
+  console.error('Fatal error:', error);
+  process.exit(1);
+});

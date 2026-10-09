@@ -210,10 +210,7 @@ const RANKS = [
     order: 2,
     benefits: {
       description: 'Comprometido con la causa',
-      features: [
-        'Todos los beneficios anteriores',
-        'Acceso a eventos especiales',
-      ],
+      features: ['Todos los beneficios anteriores', 'Acceso a eventos especiales'],
     },
   },
   {
@@ -226,10 +223,7 @@ const RANKS = [
     order: 3,
     benefits: {
       description: 'Esfuerzo constante reconocido',
-      features: [
-        'Todos los beneficios anteriores',
-        'Prioridad en capacitaciones',
-      ],
+      features: ['Todos los beneficios anteriores', 'Prioridad en capacitaciones'],
     },
   },
   {
@@ -242,10 +236,7 @@ const RANKS = [
     order: 4,
     benefits: {
       description: 'Demostrando capacidad de liderazgo',
-      features: [
-        'Todos los beneficios anteriores',
-        'Posibilidad de liderar equipos',
-      ],
+      features: ['Todos los beneficios anteriores', 'Posibilidad de liderar equipos'],
     },
   },
   {
@@ -258,10 +249,7 @@ const RANKS = [
     order: 5,
     benefits: {
       description: 'Liderazgo establecido',
-      features: [
-        'Todos los beneficios anteriores',
-        'Acceso a reuniones estratégicas',
-      ],
+      features: ['Todos los beneficios anteriores', 'Acceso a reuniones estratégicas'],
     },
   },
   {
@@ -430,7 +418,9 @@ async function seedGamification() {
 
   if (!campaignId) {
     console.error('❌ Error: CAMPAIGN_ID environment variable is required');
-    console.log('Usage: CAMPAIGN_ID=<campaign-id> ts-node -r tsconfig-paths/register src/database/seed/seed-gamification.ts');
+    console.log(
+      'Usage: CAMPAIGN_ID=<campaign-id> ts-node -r tsconfig-paths/register src/database/seed/seed-gamification.ts'
+    );
     process.exit(1);
   }
 
@@ -466,7 +456,9 @@ async function seedGamification() {
       }
     }
 
-    console.log(`\n✅ ${activityTypesCreated}/${ACTIVITY_TYPES.length} tipos de actividades creados\n`);
+    console.log(
+      `\n✅ ${activityTypesCreated}/${ACTIVITY_TYPES.length} tipos de actividades creados\n`
+    );
 
     // Seed Ranks
     console.log('🏅 Creando rangos...');
@@ -480,7 +472,9 @@ async function seedGamification() {
           create: rank,
         });
         ranksCreated++;
-        console.log(`  ✓ ${rank.name} (${rank.minPoints}${rank.maxPoints ? `-${rank.maxPoints}` : '+'} pts)`);
+        console.log(
+          `  ✓ ${rank.name} (${rank.minPoints}${rank.maxPoints ? `-${rank.maxPoints}` : '+'} pts)`
+        );
       } catch (error: any) {
         console.log(`  ✗ Error creando ${rank.name}:`, error.message);
       }
@@ -516,7 +510,6 @@ async function seedGamification() {
     console.log(`🏅 Rangos: ${ranksCreated}`);
     console.log(`🏆 Insignias: ${badgesCreated}`);
     console.log('═══════════════════════════════════════\n');
-
   } catch (error: any) {
     console.error('\n❌ Error durante el seed:', error);
     throw error;
@@ -526,8 +519,7 @@ async function seedGamification() {
 }
 
 // Ejecutar seed
-seedGamification()
-  .catch((error) => {
-    console.error('Error fatal:', error);
-    process.exit(1);
-  });
+seedGamification().catch((error) => {
+  console.error('Error fatal:', error);
+  process.exit(1);
+});

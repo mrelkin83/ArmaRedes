@@ -35,7 +35,6 @@ export class GenealogyCronService {
 
       for (const campaign of campaigns) {
         const usersTable = createTableReference(campaign.schemaName, 'users');
-        const closureTable = createTableReference(campaign.schemaName, 'user_hierarchy_closure');
 
         // Obtener usuarios con crecimiento excepcional ayer (>10 nuevos reclutas)
         const yesterday = new Date();
@@ -192,7 +191,9 @@ export class GenealogyCronService {
         for (const threshold of milestoneThresholds) {
           if (count >= threshold && count < threshold + 10) {
             milestonesDetected++;
-            this.logger.log(`🎉 Usuario ${group.inviterId} alcanzó ${count} invitaciones aceptadas (hito: ${threshold})`);
+            this.logger.log(
+              `🎉 Usuario ${group.inviterId} alcanzó ${count} invitaciones aceptadas (hito: ${threshold})`
+            );
           }
         }
       }
@@ -262,9 +263,8 @@ export class GenealogyCronService {
         }),
       ]);
 
-      const conversionRate = totalCreated > 0
-        ? ((totalAccepted / totalCreated) * 100).toFixed(2)
-        : '0.00';
+      const conversionRate =
+        totalCreated > 0 ? ((totalAccepted / totalCreated) * 100).toFixed(2) : '0.00';
 
       this.logger.log('📊 Reporte Semanal de Invitaciones:');
       this.logger.log(`   - Total creadas: ${totalCreated}`);

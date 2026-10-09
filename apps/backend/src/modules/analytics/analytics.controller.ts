@@ -14,7 +14,7 @@ export class AnalyticsController {
   @ApiResponse({ status: 200, description: 'Resumen de métricas' })
   getCampaignOverview(
     @Param('campaignId') campaignId: string,
-    @Query() filters: AnalyticsFiltersDto,
+    @Query() filters: AnalyticsFiltersDto
   ) {
     return this.analyticsService.getCampaignOverview(campaignId, filters);
   }
@@ -22,20 +22,14 @@ export class AnalyticsController {
   @Get('users')
   @ApiOperation({ summary: 'Estadísticas de usuarios' })
   @ApiResponse({ status: 200, description: 'Estadísticas de usuarios' })
-  getUserStats(
-    @Param('campaignId') campaignId: string,
-    @Query() filters: AnalyticsFiltersDto,
-  ) {
+  getUserStats(@Param('campaignId') campaignId: string, @Query() filters: AnalyticsFiltersDto) {
     return this.analyticsService.getUserStats(campaignId, filters);
   }
 
   @Get('activities')
   @ApiOperation({ summary: 'Estadísticas de actividades' })
   @ApiResponse({ status: 200, description: 'Estadísticas de actividades' })
-  getActivityStats(
-    @Param('campaignId') campaignId: string,
-    @Query() filters: AnalyticsFiltersDto,
-  ) {
+  getActivityStats(@Param('campaignId') campaignId: string, @Query() filters: AnalyticsFiltersDto) {
     return this.analyticsService.getActivityStats(campaignId, filters);
   }
 
@@ -44,7 +38,7 @@ export class AnalyticsController {
   @ApiResponse({ status: 200, description: 'Estadísticas de reclutamiento' })
   getRecruitmentStats(
     @Param('campaignId') campaignId: string,
-    @Query() filters: AnalyticsFiltersDto,
+    @Query() filters: AnalyticsFiltersDto
   ) {
     return this.analyticsService.getRecruitmentStats(campaignId, filters);
   }
@@ -54,7 +48,7 @@ export class AnalyticsController {
   @ApiResponse({ status: 200, description: 'Estadísticas de territorios' })
   getTerritoryStats(
     @Param('campaignId') campaignId: string,
-    @Query() filters: AnalyticsFiltersDto,
+    @Query() filters: AnalyticsFiltersDto
   ) {
     return this.analyticsService.getTerritoryStats(campaignId, filters);
   }
@@ -64,7 +58,7 @@ export class AnalyticsController {
   @ApiResponse({ status: 200, description: 'Timeline de crecimiento de usuarios' })
   getUserGrowthTimeline(
     @Param('campaignId') campaignId: string,
-    @Query() filters: AnalyticsFiltersDto,
+    @Query() filters: AnalyticsFiltersDto
   ) {
     return this.analyticsService.getUserGrowthTimeline(campaignId, filters);
   }
@@ -74,7 +68,7 @@ export class AnalyticsController {
   @ApiResponse({ status: 200, description: 'Timeline de actividades' })
   getActivitiesTimeline(
     @Param('campaignId') campaignId: string,
-    @Query() filters: AnalyticsFiltersDto,
+    @Query() filters: AnalyticsFiltersDto
   ) {
     return this.analyticsService.getActivitiesTimeline(campaignId, filters);
   }
@@ -84,7 +78,7 @@ export class AnalyticsController {
   @ApiResponse({ status: 200, description: 'Distribución de puntos' })
   getPointsDistribution(
     @Param('campaignId') campaignId: string,
-    @Query() filters: AnalyticsFiltersDto,
+    @Query() filters: AnalyticsFiltersDto
   ) {
     return this.analyticsService.getPointsDistribution(campaignId, filters);
   }
@@ -92,10 +86,7 @@ export class AnalyticsController {
   @Get('leaderboard')
   @ApiOperation({ summary: 'Tabla de clasificación de usuarios' })
   @ApiResponse({ status: 200, description: 'Leaderboard' })
-  getLeaderboard(
-    @Param('campaignId') campaignId: string,
-    @Query() filters: AnalyticsFiltersDto,
-  ) {
+  getLeaderboard(@Param('campaignId') campaignId: string, @Query() filters: AnalyticsFiltersDto) {
     return this.analyticsService.getLeaderboard(campaignId, filters, filters.limit);
   }
 
@@ -104,13 +95,9 @@ export class AnalyticsController {
   @ApiResponse({ status: 200, description: 'Lista de actividades recientes' })
   getRecentActivities(
     @Param('campaignId') campaignId: string,
-    @Query() filters: AnalyticsFiltersDto,
+    @Query() filters: AnalyticsFiltersDto
   ) {
-    return this.analyticsService.getRecentActivities(
-      campaignId,
-      filters,
-      filters.limit,
-    );
+    return this.analyticsService.getRecentActivities(campaignId, filters, filters.limit);
   }
 
   @Get('activities/by-category')
@@ -118,7 +105,7 @@ export class AnalyticsController {
   @ApiResponse({ status: 200, description: 'Actividades por categoría' })
   getActivitiesByCategory(
     @Param('campaignId') campaignId: string,
-    @Query() filters: AnalyticsFiltersDto,
+    @Query() filters: AnalyticsFiltersDto
   ) {
     return this.analyticsService.getActivitiesByCategory(campaignId, filters);
   }

@@ -7,7 +7,10 @@ import { NotificationType as NT, NotificationChannel as NC } from './dto/create-
 
 export type NotificationType = NT;
 export type NotificationChannel = NC;
-export { NotificationType as NotificationTypeEnum, NotificationChannel as NotificationChannelEnum } from './dto/create-notification.dto';
+export {
+  NotificationType as NotificationTypeEnum,
+  NotificationChannel as NotificationChannelEnum,
+} from './dto/create-notification.dto';
 
 // Additional notification-related types can be added here
 export interface NotificationPreferences {

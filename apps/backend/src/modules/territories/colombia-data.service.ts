@@ -77,15 +77,18 @@ export class ColombiaDataService {
       let municipalitiesCreated = 0;
       for (const dept of departments) {
         // Extract API ID from metadata
-        const apiId = dept.metadata && typeof dept.metadata === 'object' && 'apiId' in dept.metadata
-          ? (dept.metadata as any).apiId
-          : parseInt(dept.code);
+        const apiId =
+          dept.metadata && typeof dept.metadata === 'object' && 'apiId' in dept.metadata
+            ? (dept.metadata as any).apiId
+            : parseInt(dept.code);
 
         const count = await this.importMunicipalitiesByDepartment(apiId, dept.id);
         municipalitiesCreated += count;
       }
 
-      this.logger.log(`Import completed: ${departments.length} departments, ${municipalitiesCreated} municipalities`);
+      this.logger.log(
+        `Import completed: ${departments.length} departments, ${municipalitiesCreated} municipalities`
+      );
 
       return {
         departmentsCreated: departments.length,
@@ -143,7 +146,9 @@ export class ColombiaDataService {
       return created;
     } catch (error) {
       this.logger.error('Error importing departments', error);
-      throw new Error(`Failed to import departments: ${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(
+        `Failed to import departments: ${error instanceof Error ? error.message : String(error)}`
+      );
     }
   }
 
@@ -152,11 +157,11 @@ export class ColombiaDataService {
    */
   private async importMunicipalitiesByDepartment(
     departmentApiId: number,
-    departmentId: string,
+    departmentId: string
   ): Promise<number> {
     try {
       const response = await axios.get<ApiColombiaCity[]>(
-        `${this.API_BASE_URL}/Department/${departmentApiId}/cities`,
+        `${this.API_BASE_URL}/Department/${departmentApiId}/cities`
       );
       const municipalities = response.data;
 
@@ -224,7 +229,7 @@ export class ColombiaDataService {
       for (const apiId of departmentIds) {
         try {
           const response = await axios.get<ApiColombiaDepartment>(
-            `${this.API_BASE_URL}/Department/${apiId}`,
+            `${this.API_BASE_URL}/Department/${apiId}`
           );
           const dept = response.data;
           const deptCode = String(dept.id).padStart(2, '0');

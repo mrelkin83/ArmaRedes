@@ -1,10 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import {
-  NotFoundException,
-  ConflictException,
-  ForbiddenException,
-} from '@nestjs/common';
-import * as bcrypt from 'bcrypt';
+import { NotFoundException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { HierarchyService } from './hierarchy.service';
 import { PrismaService } from '@/database/prisma/prisma.service';
@@ -13,8 +8,6 @@ import { UserStatus, Role } from '@prisma/client';
 
 describe('UsersService', () => {
   let service: UsersService;
-  let prismaService: PrismaService;
-  let hierarchyService: HierarchyService;
 
   const mockCampaign = {
     id: 'campaign-1',
@@ -83,8 +76,6 @@ describe('UsersService', () => {
     }).compile();
 
     service = module.get<UsersService>(UsersService);
-    prismaService = module.get<PrismaService>(PrismaService);
-    hierarchyService = module.get<HierarchyService>(HierarchyService);
 
     // Reset all mocks before each test
     jest.clearAllMocks();
@@ -124,7 +115,7 @@ describe('UsersService', () => {
             email: createUserDto.email,
             recruitedBy: undefined,
           }),
-        }),
+        })
       );
       expect(mockPrismaService.userHierarchyClosure.create).toHaveBeenCalled();
     });
@@ -154,7 +145,7 @@ describe('UsersService', () => {
       expect(mockHierarchyService.createHierarchyClosures).toHaveBeenCalledWith(
         mockCampaign.schemaName,
         expect.any(String),
-        'recruiter-1',
+        'recruiter-1'
       );
       expect(mockHierarchyService.calculateHierarchyLevel).toHaveBeenCalled();
     });
@@ -162,17 +153,17 @@ describe('UsersService', () => {
     it('should throw NotFoundException if campaign does not exist', async () => {
       mockPrismaService.campaign.findUnique.mockResolvedValue(null);
 
-      await expect(
-        service.create('invalid-campaign', createUserDto),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.create('invalid-campaign', createUserDto)).rejects.toThrow(
+        NotFoundException
+      );
     });
 
     it('should throw ConflictException if user with same email exists', async () => {
       mockPrismaService.user.findFirst.mockResolvedValue(mockUser);
 
-      await expect(
-        service.create(mockCampaign.id, createUserDto),
-      ).rejects.toThrow(ConflictException);
+      await expect(service.create(mockCampaign.id, createUserDto)).rejects.toThrow(
+        ConflictException
+      );
     });
 
     it('should throw ConflictException if user with same phone exists', async () => {
@@ -182,9 +173,9 @@ describe('UsersService', () => {
         phone: createUserDto.phone,
       });
 
-      await expect(
-        service.create(mockCampaign.id, createUserDto),
-      ).rejects.toThrow(ConflictException);
+      await expect(service.create(mockCampaign.id, createUserDto)).rejects.toThrow(
+        ConflictException
+      );
     });
 
     it('should throw ConflictException if user with same document exists', async () => {
@@ -194,9 +185,9 @@ describe('UsersService', () => {
         documentNumber: createUserDto.documentNumber,
       });
 
-      await expect(
-        service.create(mockCampaign.id, createUserDto),
-      ).rejects.toThrow(ConflictException);
+      await expect(service.create(mockCampaign.id, createUserDto)).rejects.toThrow(
+        ConflictException
+      );
     });
 
     it('should throw NotFoundException if recruiter does not exist', async () => {
@@ -204,9 +195,9 @@ describe('UsersService', () => {
       mockPrismaService.user.findFirst.mockResolvedValue(null);
       mockPrismaService.user.findUnique.mockResolvedValue(null);
 
-      await expect(
-        service.create(mockCampaign.id, createDtoWithRecruiter),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.create(mockCampaign.id, createDtoWithRecruiter)).rejects.toThrow(
+        NotFoundException
+      );
     });
 
     it('should throw NotFoundException if recruiter is inactive', async () => {
@@ -216,9 +207,9 @@ describe('UsersService', () => {
       mockPrismaService.user.findFirst.mockResolvedValue(null);
       mockPrismaService.user.findUnique.mockResolvedValue(inactiveRecruiter);
 
-      await expect(
-        service.create(mockCampaign.id, createDtoWithRecruiter),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.create(mockCampaign.id, createDtoWithRecruiter)).rejects.toThrow(
+        NotFoundException
+      );
     });
 
     it('should hash password before storing', async () => {
@@ -232,7 +223,7 @@ describe('UsersService', () => {
           data: expect.objectContaining({
             password: expect.not.stringMatching(createUserDto.password),
           }),
-        }),
+        })
       );
     });
   });
@@ -269,11 +260,11 @@ describe('UsersService', () => {
       mockPrismaService.user.findUnique.mockResolvedValue(userWithRecruiter);
 
       await expect(
-        service.update(mockCampaign.id, mockUser.id, forbiddenUpdateDto),
+        service.update(mockCampaign.id, mockUser.id, forbiddenUpdateDto)
       ).rejects.toThrow(ForbiddenException);
 
       await expect(
-        service.update(mockCampaign.id, mockUser.id, forbiddenUpdateDto),
+        service.update(mockCampaign.id, mockUser.id, forbiddenUpdateDto)
       ).rejects.toThrow(/VIOLACIÓN DEL CONTRATO TÉCNICO.*inmutable/i);
     });
 
@@ -292,11 +283,7 @@ describe('UsersService', () => {
         recruitedBy: 'new-recruiter',
       });
 
-      const result = await service.update(
-        mockCampaign.id,
-        mockUser.id,
-        updateDtoWithRecruiter,
-      );
+      const result = await service.update(mockCampaign.id, mockUser.id, updateDtoWithRecruiter);
 
       expect(result).toBeDefined();
       expect(mockPrismaService.user.update).toHaveBeenCalled();
@@ -305,17 +292,17 @@ describe('UsersService', () => {
     it('should throw NotFoundException if campaign does not exist', async () => {
       mockPrismaService.campaign.findUnique.mockResolvedValue(null);
 
-      await expect(
-        service.update('invalid-campaign', mockUser.id, updateDto),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.update('invalid-campaign', mockUser.id, updateDto)).rejects.toThrow(
+        NotFoundException
+      );
     });
 
     it('should throw NotFoundException if user does not exist', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(null);
 
-      await expect(
-        service.update(mockCampaign.id, 'invalid-user', updateDto),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.update(mockCampaign.id, 'invalid-user', updateDto)).rejects.toThrow(
+        NotFoundException
+      );
     });
 
     it('should validate hierarchy when updatedBy is provided', async () => {
@@ -332,7 +319,7 @@ describe('UsersService', () => {
       expect(mockHierarchyService.validateCanManage).toHaveBeenCalledWith(
         mockCampaign.schemaName,
         updaterId,
-        mockUser.id,
+        mockUser.id
       );
     });
   });
@@ -353,7 +340,7 @@ describe('UsersService', () => {
       expect(mockPrismaService.user.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {},
-        }),
+        })
       );
     });
 
@@ -366,7 +353,7 @@ describe('UsersService', () => {
       expect(mockPrismaService.user.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({ role: Role.ACTIVISTA }),
-        }),
+        })
       );
     });
 
@@ -378,7 +365,7 @@ describe('UsersService', () => {
       expect(mockPrismaService.user.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({ status: UserStatus.ACTIVE }),
-        }),
+        })
       );
     });
 
@@ -390,7 +377,7 @@ describe('UsersService', () => {
       expect(mockPrismaService.user.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({ recruitedBy: 'recruiter-1' }),
-        }),
+        })
       );
     });
 
@@ -407,7 +394,7 @@ describe('UsersService', () => {
               expect.objectContaining({ email: expect.anything() }),
             ]),
           }),
-        }),
+        })
       );
     });
 
@@ -425,7 +412,7 @@ describe('UsersService', () => {
               },
             },
           }),
-        }),
+        })
       );
     });
   });
@@ -443,9 +430,9 @@ describe('UsersService', () => {
     it('should throw NotFoundException if user does not exist', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(null);
 
-      await expect(
-        service.findOne(mockCampaign.id, 'invalid-user'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.findOne(mockCampaign.id, 'invalid-user')).rejects.toThrow(
+        NotFoundException
+      );
     });
   });
 
@@ -464,16 +451,16 @@ describe('UsersService', () => {
         expect.objectContaining({
           where: { id: mockUser.id },
           data: expect.objectContaining({ status: UserStatus.DELETED }),
-        }),
+        })
       );
     });
 
     it('should throw NotFoundException if user does not exist', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(null);
 
-      await expect(
-        service.remove(mockCampaign.id, 'invalid-user'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.remove(mockCampaign.id, 'invalid-user')).rejects.toThrow(
+        NotFoundException
+      );
     });
   });
 
@@ -494,19 +481,17 @@ describe('UsersService', () => {
       expect(mockPrismaService.userTerritory.deleteMany).toHaveBeenCalled();
       expect(mockPrismaService.userTerritory.createMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.arrayContaining([
-            expect.objectContaining({ userId: assignDto.userId }),
-          ]),
-        }),
+          data: expect.arrayContaining([expect.objectContaining({ userId: assignDto.userId })]),
+        })
       );
     });
 
     it('should throw NotFoundException if user does not exist', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(null);
 
-      await expect(
-        service.assignTerritories(mockCampaign.id, assignDto),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.assignTerritories(mockCampaign.id, assignDto)).rejects.toThrow(
+        NotFoundException
+      );
     });
   });
 });

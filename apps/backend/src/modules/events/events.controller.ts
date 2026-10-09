@@ -1,14 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  Query,
-  Request,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { EventsService } from './events.service';
 import { EventRemindersService } from './reminders.service';
@@ -20,7 +10,7 @@ import { CreateReminderDto } from './dto/create-reminder.dto';
 export class EventsController {
   constructor(
     private readonly eventsService: EventsService,
-    private readonly remindersService: EventRemindersService,
+    private readonly remindersService: EventRemindersService
   ) {}
 
   @Post()
@@ -29,7 +19,7 @@ export class EventsController {
   create(
     @Param('campaignId') campaignId: string,
     @Body() createEventDto: CreateEventDto,
-    @Request() req: any,
+    @Request() req: any
   ) {
     return this.eventsService.create(campaignId, createEventDto, req.user.userId);
   }
@@ -46,7 +36,7 @@ export class EventsController {
     @Query('type') type?: string,
     @Query('territoryId') territoryId?: string,
     @Query('upcoming') upcoming?: string,
-    @Query('past') past?: string,
+    @Query('past') past?: string
   ) {
     return this.eventsService.findAll(campaignId, {
       type,
@@ -63,13 +53,9 @@ export class EventsController {
   getMyEvents(
     @Param('campaignId') campaignId: string,
     @Request() req: any,
-    @Query('upcoming') upcoming?: string,
+    @Query('upcoming') upcoming?: string
   ) {
-    return this.eventsService.getMyEvents(
-      campaignId,
-      req.user.userId,
-      upcoming !== 'false',
-    );
+    return this.eventsService.getMyEvents(campaignId, req.user.userId, upcoming !== 'false');
   }
 
   @Get(':id')
@@ -85,7 +71,7 @@ export class EventsController {
   update(
     @Param('campaignId') campaignId: string,
     @Param('id') id: string,
-    @Body() updateEventDto: UpdateEventDto,
+    @Body() updateEventDto: UpdateEventDto
   ) {
     return this.eventsService.update(campaignId, id, updateEventDto);
   }
@@ -104,7 +90,7 @@ export class EventsController {
     @Param('campaignId') campaignId: string,
     @Param('id') eventId: string,
     @Body() rsvpDto: RsvpEventDto,
-    @Request() req: any,
+    @Request() req: any
   ) {
     return this.eventsService.rsvp(campaignId, eventId, req.user.userId, rsvpDto);
   }
@@ -116,7 +102,7 @@ export class EventsController {
   getAttendees(
     @Param('campaignId') campaignId: string,
     @Param('id') eventId: string,
-    @Query('status') status?: string,
+    @Query('status') status?: string
   ) {
     return this.eventsService.getAttendees(campaignId, eventId, status);
   }
@@ -128,7 +114,7 @@ export class EventsController {
     @Param('campaignId') campaignId: string,
     @Param('id') eventId: string,
     @Body() reminderDto: CreateReminderDto,
-    @Request() req: any,
+    @Request() req: any
   ) {
     return this.remindersService.createReminder(campaignId, req.user.userId, {
       ...reminderDto,
@@ -142,7 +128,7 @@ export class EventsController {
   getEventReminders(
     @Param('campaignId') campaignId: string,
     @Param('id') eventId: string,
-    @Request() req: any,
+    @Request() req: any
   ) {
     return this.remindersService.getUserEventReminders(campaignId, eventId, req.user.userId);
   }
@@ -153,7 +139,7 @@ export class EventsController {
   deleteReminder(
     @Param('campaignId') campaignId: string,
     @Param('reminderId') reminderId: string,
-    @Request() req: any,
+    @Request() req: any
   ) {
     return this.remindersService.deleteReminder(campaignId, reminderId, req.user.userId);
   }

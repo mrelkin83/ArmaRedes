@@ -9,7 +9,7 @@ import { AuthenticatedUser, JwtPayload } from '../interfaces/jwt-payload.interfa
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   constructor(
     private configService: ConfigService,
-    private authService: AuthService,
+    private authService: AuthService
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),

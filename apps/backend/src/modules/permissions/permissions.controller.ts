@@ -1,16 +1,12 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Delete,
-  Body,
-  Param,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Post, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { PermissionsService } from './permissions.service';
-import { AssignPermissionDto, RemovePermissionDto, CheckPermissionDto, CheckMultiplePermissionsDto } from './dto';
+import {
+  AssignPermissionDto,
+  RemovePermissionDto,
+  CheckPermissionDto,
+  CheckMultiplePermissionsDto,
+} from './dto';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { TenantGuard } from '@/common/guards/tenant.guard';
@@ -58,7 +54,7 @@ export class PermissionsController {
             granted: true,
             source: 'role',
             isOverridden: false,
-            override: null
+            override: null,
           },
           {
             id: 'perm_2',
@@ -72,17 +68,17 @@ export class PermissionsController {
               granted: true,
               grantedBy: 'admin_123',
               reason: 'Temporary permission for recruitment campaign',
-              createdAt: '2025-12-24T00:00:00Z'
-            }
-          }
+              createdAt: '2025-12-24T00:00:00Z',
+            },
+          },
         ],
         grouped: {
           USERS: [],
           TERRITORIES: [],
           // ... other categories
-        }
-      }
-    }
+        },
+      },
+    },
   })
   getUserPermissions(@Param('userId') userId: string) {
     return this.permissionsService.getUserPermissions(userId);
@@ -93,10 +89,7 @@ export class PermissionsController {
   @ApiOperation({ summary: 'Get permission audit log for a user' })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiResponse({ status: 200, description: 'Audit log retrieved successfully' })
-  getUserAuditLog(
-    @Param('userId') userId: string,
-    @Query('limit') limit?: string,
-  ) {
+  getUserAuditLog(@Param('userId') userId: string, @Query('limit') limit?: string) {
     const limitNum = limit ? parseInt(limit, 10) : 50;
     return this.permissionsService.getUserPermissionAuditLog(userId, limitNum);
   }
@@ -110,9 +103,9 @@ export class PermissionsController {
       example: {
         hasPermission: true,
         source: 'role',
-        granted: true
-      }
-    }
+        granted: true,
+      },
+    },
   })
   checkPermission(@Body() dto: CheckPermissionDto) {
     return this.permissionsService.checkPermission(dto.userId, dto.permissionCode);
@@ -127,9 +120,9 @@ export class PermissionsController {
       example: {
         'users.view': true,
         'users.create': true,
-        'users.delete': false
-      }
-    }
+        'users.delete': false,
+      },
+    },
   })
   checkMultiplePermissions(@Body() dto: CheckMultiplePermissionsDto) {
     return this.permissionsService.hasPermissions(dto.userId, dto.permissionCodes);
@@ -139,7 +132,8 @@ export class PermissionsController {
   @Roles(ROLES.CAMPAIGN_ADMIN, ROLES.COMANDO_CENTRAL)
   @ApiOperation({
     summary: 'Assign or deny a custom permission to a user',
-    description: 'Override role-based permissions for a specific user. Only users with the permission can grant it to others.'
+    description:
+      'Override role-based permissions for a specific user. Only users with the permission can grant it to others.',
   })
   @ApiResponse({
     status: 201,
@@ -156,15 +150,12 @@ export class PermissionsController {
         permission: {
           code: 'users.delete',
           name: 'Eliminar Usuarios',
-          category: 'USERS'
-        }
-      }
-    }
+          category: 'USERS',
+        },
+      },
+    },
   })
-  assignPermission(
-    @Body() dto: AssignPermissionDto,
-    @CurrentUser('sub') currentUserId: string,
-  ) {
+  assignPermission(@Body() dto: AssignPermissionDto, @CurrentUser('sub') currentUserId: string) {
     return this.permissionsService.assignUserPermission({
       userId: dto.userId,
       permissionCode: dto.permissionCode,
@@ -178,25 +169,22 @@ export class PermissionsController {
   @Roles(ROLES.CAMPAIGN_ADMIN, ROLES.COMANDO_CENTRAL)
   @ApiOperation({
     summary: 'Remove a custom permission (revert to role default)',
-    description: 'Removes the user-specific override, reverting to the default role permission'
+    description: 'Removes the user-specific override, reverting to the default role permission',
   })
   @ApiResponse({
     status: 200,
     description: 'Permission removed successfully',
     schema: {
       example: {
-        success: true
-      }
-    }
+        success: true,
+      },
+    },
   })
-  removePermission(
-    @Body() dto: RemovePermissionDto,
-    @CurrentUser('sub') currentUserId: string,
-  ) {
+  removePermission(@Body() dto: RemovePermissionDto, @CurrentUser('sub') currentUserId: string) {
     return this.permissionsService.removeUserPermission(
       dto.userId,
       dto.permissionCode,
-      currentUserId,
+      currentUserId
     );
   }
 

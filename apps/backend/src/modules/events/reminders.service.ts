@@ -12,7 +12,7 @@ export class EventRemindersService {
   constructor(
     private prisma: PrismaService,
     private tenantSchema: TenantSchemaService,
-    private notificationsService: NotificationsService,
+    private notificationsService: NotificationsService
   ) {}
 
   /**
@@ -28,18 +28,26 @@ export class EventRemindersService {
     const reminderTime = this.calculateReminderTime(
       new Date(event.startDate),
       timing,
-      minutesBefore,
+      minutesBefore
     );
 
     // Store reminder in database
     const schema = await this.getCampaignSchema(campaignId);
     const reminderId = this.generateId();
 
-    await this.prisma.$executeRawUnsafe(`
+    await this.prisma.$executeRawUnsafe(
+      `
       INSERT INTO "${schema}"."event_reminders" (
         id, "eventId", "userId", type, timing, "reminderTime", sent, "createdAt", "updatedAt"
       ) VALUES ($1, $2, $3, $4, $5, $6, false, NOW(), NOW())
-    `, reminderId, eventId, userId, type, timing, reminderTime);
+    `,
+      reminderId,
+      eventId,
+      userId,
+      type,
+      timing,
+      reminderTime
+    );
 
     return {
       id: reminderId,
@@ -58,11 +66,15 @@ export class EventRemindersService {
   async getUserEventReminders(campaignId: string, eventId: string, userId: string) {
     const schema = await this.getCampaignSchema(campaignId);
 
-    const reminders = await this.prisma.$queryRawUnsafe(`
+    const reminders = (await this.prisma.$queryRawUnsafe(
+      `
       SELECT * FROM "${schema}"."event_reminders"
       WHERE "eventId" = $1 AND "userId" = $2
       ORDER BY "reminderTime" ASC
-    `, eventId, userId) as any[];
+    `,
+      eventId,
+      userId
+    )) as any[];
 
     return reminders || [];
   }
@@ -73,10 +85,14 @@ export class EventRemindersService {
   async deleteReminder(campaignId: string, reminderId: string, userId: string) {
     const schema = await this.getCampaignSchema(campaignId);
 
-    await this.prisma.$executeRawUnsafe(`
+    await this.prisma.$executeRawUnsafe(
+      `
       DELETE FROM "${schema}"."event_reminders"
       WHERE id = $1 AND "userId" = $2
-    `, reminderId, userId);
+    `,
+      reminderId,
+      userId
+    );
 
     return { message: 'Reminder deleted successfully' };
   }
@@ -88,7 +104,7 @@ export class EventRemindersService {
     const schema = await this.getCampaignSchema(campaignId);
 
     // Get all pending reminders that should be sent now
-    const pendingReminders = await this.prisma.$queryRawUnsafe(`
+    const pendingReminders = (await this.prisma.$queryRawUnsafe(`
       SELECT r.*, e.title as "eventTitle", e."startDate", u."fullName", u.email
       FROM "${schema}"."event_reminders" r
       INNER JOIN "${schema}"."events" e ON r."eventId" = e.id
@@ -98,24 +114,31 @@ export class EventRemindersService {
         AND e."startDate" > NOW()
       ORDER BY r."reminderTime" ASC
       LIMIT 100
-    `) as any[];
+    `)) as any[];
 
-    this.logger.log(`Processing ${pendingReminders.length} pending reminders for campaign ${campaignId}`);
+    this.logger.log(
+      `Processing ${pendingReminders.length} pending reminders for campaign ${campaignId}`
+    );
 
     for (const reminder of pendingReminders) {
       try {
         await this.sendReminder(campaignId, reminder);
 
         // Mark as sent
-        await this.prisma.$executeRawUnsafe(`
+        await this.prisma.$executeRawUnsafe(
+          `
           UPDATE "${schema}"."event_reminders"
           SET sent = true, "sentAt" = NOW(), "updatedAt" = NOW()
           WHERE id = $1
-        `, reminder.id);
+        `,
+          reminder.id
+        );
 
         this.logger.log(`Reminder ${reminder.id} sent successfully`);
       } catch (error: any) {
-        this.logger.error(`Failed to send reminder ${reminder.id}: ${error?.message || 'Unknown error'}`);
+        this.logger.error(
+          `Failed to send reminder ${reminder.id}: ${error?.message || 'Unknown error'}`
+        );
       }
     }
 
@@ -177,7 +200,11 @@ export class EventRemindersService {
   /**
    * Calculate when the reminder should be sent
    */
-  private calculateReminderTime(eventStartDate: Date, timing: ReminderTiming, minutesBefore?: number): Date {
+  private calculateReminderTime(
+    eventStartDate: Date,
+    timing: ReminderTiming,
+    minutesBefore?: number
+  ): Date {
     const reminderTime = new Date(eventStartDate);
 
     switch (timing) {
@@ -212,9 +239,12 @@ export class EventRemindersService {
   private async getEventDetails(campaignId: string, eventId: string) {
     const schema = await this.getCampaignSchema(campaignId);
 
-    const events = await this.prisma.$queryRawUnsafe(`
+    const events = (await this.prisma.$queryRawUnsafe(
+      `
       SELECT * FROM "${schema}"."events" WHERE id = $1
-    `, eventId) as any[];
+    `,
+      eventId
+    )) as any[];
 
     if (!events || events.length === 0) {
       throw new Error('Event not found');

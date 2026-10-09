@@ -23,5 +23,15 @@ module.exports = {
     '@typescript-eslint/explicit-function-return-type': 'off',
     '@typescript-eslint/explicit-module-boundary-types': 'off',
     '@typescript-eslint/no-explicit-any': 'off',
+
+    // ignoreRestSiblings: el patron `const { password, ...resto } = user`
+    // existe precisamente para descartar el campo; marcarlo como variable sin
+    // usar era un falso positivo.
+    // argsIgnorePattern: un parametro con prefijo `_` documenta que se acepta
+    // de forma deliberada sin consumirse todavia.
+    '@typescript-eslint/no-unused-vars': [
+      'error',
+      { ignoreRestSiblings: true, argsIgnorePattern: '^_' },
+    ],
   },
 };

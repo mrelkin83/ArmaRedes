@@ -11,7 +11,7 @@ export class CampaignsService {
   constructor(
     private prisma: PrismaService,
     private schemaManager: SchemaManagerService,
-    private tenantSchema: TenantSchemaService,
+    private tenantSchema: TenantSchemaService
   ) {}
 
   /**
@@ -46,9 +46,7 @@ export class CampaignsService {
       data: {
         ...campaignData,
         organizationId,
-        schemaName: existing
-          ? `tenant_${randomUUID().replace(/-/g, '')}`
-          : schemaName,
+        schemaName: existing ? `tenant_${randomUUID().replace(/-/g, '')}` : schemaName,
         status: campaignData.status || CampaignStatus.DRAFT,
       },
       include: { organization: true },
@@ -99,7 +97,7 @@ export class CampaignsService {
    * Delete a campaign (archives it)
    */
   async remove(id: string): Promise<Campaign> {
-    const campaign = await this.findOne(id);
+    await this.findOne(id);
 
     // Soft delete: set status to ARCHIVED
     return this.prisma.campaign.update({
@@ -112,7 +110,7 @@ export class CampaignsService {
    * Hard delete a campaign (deletes schema - use with caution!)
    */
   async hardDelete(id: string): Promise<void> {
-    const campaign = await this.findOne(id);
+    await this.findOne(id);
 
     // Delete campaign schema
     await this.schemaManager.deleteCampaignSchema(id);

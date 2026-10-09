@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Message, MessageResult, WhatsAppTemplate } from './interfaces/message.interface';
+import { MessageResult, WhatsAppTemplate } from './interfaces/message.interface';
 
 @Injectable()
 export class WhatsAppService {
@@ -12,7 +12,10 @@ export class WhatsAppService {
   private readonly enabled: boolean;
 
   constructor(private configService: ConfigService) {
-    this.apiUrl = this.configService.get<string>('WHATSAPP_API_URL', 'https://graph.facebook.com/v18.0');
+    this.apiUrl = this.configService.get<string>(
+      'WHATSAPP_API_URL',
+      'https://graph.facebook.com/v18.0'
+    );
     this.phoneNumberId = this.configService.get<string>('WHATSAPP_PHONE_NUMBER_ID', '');
     this.accessToken = this.configService.get<string>('WHATSAPP_ACCESS_TOKEN', '');
     this.enabled = this.configService.get<boolean>('WHATSAPP_ENABLED', false);
@@ -49,19 +52,16 @@ export class WhatsAppService {
         },
       };
 
-      const response = await fetch(
-        `${this.apiUrl}/${this.phoneNumberId}/messages`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${this.accessToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(payload),
-        }
-      );
+      const response = await fetch(`${this.apiUrl}/${this.phoneNumberId}/messages`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
 
-      const data = await response.json() as any;
+      const data = (await response.json()) as any;
 
       if (!response.ok) {
         this.logger.error(`WhatsApp API error: ${JSON.stringify(data)}`);
@@ -115,7 +115,12 @@ export class WhatsAppService {
   /**
    * Send event reminder via WhatsApp
    */
-  async sendEventReminder(to: string, eventTitle: string, eventDate: string, eventLocation?: string): Promise<MessageResult> {
+  async sendEventReminder(
+    to: string,
+    eventTitle: string,
+    eventDate: string,
+    eventLocation?: string
+  ): Promise<MessageResult> {
     return this.sendTemplate(to, {
       name: 'event_reminder',
       language: 'es',
@@ -135,7 +140,11 @@ export class WhatsAppService {
   /**
    * Send activity approval notification
    */
-  async sendActivityApproved(to: string, activityTitle: string, points: number): Promise<MessageResult> {
+  async sendActivityApproved(
+    to: string,
+    activityTitle: string,
+    points: number
+  ): Promise<MessageResult> {
     return this.sendTemplate(to, {
       name: 'activity_approved',
       language: 'es',
@@ -164,9 +173,7 @@ export class WhatsAppService {
     const appSecret = this.configService.get<string>('WHATSAPP_APP_SECRET', '');
 
     if (!appSecret) {
-      this.logger.error(
-        'WHATSAPP_APP_SECRET no configurado: se rechaza el webhook.',
-      );
+      this.logger.error('WHATSAPP_APP_SECRET no configurado: se rechaza el webhook.');
       return false;
     }
 
@@ -174,9 +181,7 @@ export class WhatsAppService {
       return false;
     }
 
-    const expected =
-      'sha256=' +
-      createHmac('sha256', appSecret).update(body, 'utf8').digest('hex');
+    const expected = 'sha256=' + createHmac('sha256', appSecret).update(body, 'utf8').digest('hex');
 
     const received = Buffer.from(signature);
     const computed = Buffer.from(expected);

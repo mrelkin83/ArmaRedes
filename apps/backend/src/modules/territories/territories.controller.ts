@@ -27,17 +27,14 @@ import { TerritoryType } from '@prisma/client';
 export class TerritoriesController {
   constructor(
     private readonly territoriesService: TerritoriesService,
-    private readonly colombiaDataService: ColombiaDataService,
+    private readonly colombiaDataService: ColombiaDataService
   ) {}
 
   @Post()
   @Roles(ROLES.CAMPAIGN_ADMIN, ROLES.COMANDO_CENTRAL)
   @ApiOperation({ summary: 'Create a new territory' })
   @ApiResponse({ status: 201, description: 'Territory created successfully' })
-  create(
-    @Param('campaignId') campaignId: string,
-    @Body() createTerritoryDto: CreateTerritoryDto,
-  ) {
+  create(@Param('campaignId') campaignId: string, @Body() createTerritoryDto: CreateTerritoryDto) {
     return this.territoriesService.create(campaignId, createTerritoryDto);
   }
 
@@ -51,7 +48,7 @@ export class TerritoriesController {
     @Param('campaignId') campaignId: string,
     @Query('type') type?: TerritoryType,
     @Query('parentId') parentId?: string,
-    @Query('search') search?: string,
+    @Query('search') search?: string
   ) {
     return this.territoriesService.findAll(campaignId, {
       type,
@@ -64,10 +61,7 @@ export class TerritoriesController {
   @ApiOperation({ summary: 'Get territory hierarchy tree' })
   @ApiQuery({ name: 'rootId', required: false, description: 'Root territory ID (optional)' })
   @ApiResponse({ status: 200, description: 'Territory tree retrieved successfully' })
-  getHierarchyTree(
-    @Param('campaignId') campaignId: string,
-    @Query('rootId') rootId?: string,
-  ) {
+  getHierarchyTree(@Param('campaignId') campaignId: string, @Query('rootId') rootId?: string) {
     return this.territoriesService.getHierarchyTree(campaignId, rootId);
   }
 
@@ -91,10 +85,7 @@ export class TerritoriesController {
   @Get(':id/stats')
   @ApiOperation({ summary: 'Get territory statistics' })
   @ApiResponse({ status: 200, description: 'Territory stats retrieved successfully' })
-  getTerritoryStats(
-    @Param('campaignId') campaignId: string,
-    @Param('id') id: string,
-  ) {
+  getTerritoryStats(@Param('campaignId') campaignId: string, @Param('id') id: string) {
     return this.territoriesService.getTerritoryStats(campaignId, id);
   }
 
@@ -106,7 +97,7 @@ export class TerritoriesController {
   update(
     @Param('campaignId') campaignId: string,
     @Param('id') id: string,
-    @Body() updateTerritoryDto: UpdateTerritoryDto,
+    @Body() updateTerritoryDto: UpdateTerritoryDto
   ) {
     return this.territoriesService.update(campaignId, id, updateTerritoryDto);
   }
@@ -124,7 +115,8 @@ export class TerritoriesController {
   @Roles(ROLES.CAMPAIGN_ADMIN, ROLES.COMANDO_CENTRAL)
   @ApiOperation({
     summary: 'Import Colombian departments and municipalities from API Colombia',
-    description: 'Imports departments and municipalities from https://api-colombia.com with additional metadata (population, surface, description). Requires internet connection.'
+    description:
+      'Imports departments and municipalities from https://api-colombia.com with additional metadata (population, surface, description). Requires internet connection.',
   })
   @ApiResponse({
     status: 201,
@@ -133,12 +125,11 @@ export class TerritoriesController {
       example: {
         departmentsCreated: 32,
         municipalitiesCreated: 1120,
-        message: 'Import completed successfully'
-      }
-    }
+        message: 'Import completed successfully',
+      },
+    },
   })
   async importColombianTerritories(@Param('campaignId') campaignId: string) {
     return this.colombiaDataService.importColombianTerritories(campaignId);
   }
-
 }

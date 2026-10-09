@@ -1,4 +1,4 @@
-import { IsString, IsDate, IsEnum, IsInt, Min } from 'class-validator';
+import { IsString, IsEnum, IsInt, Min } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 

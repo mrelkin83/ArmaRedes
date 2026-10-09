@@ -14,7 +14,15 @@ import {
   Res,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery, ApiConsumes, ApiBody } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiQuery,
+  ApiConsumes,
+  ApiBody,
+} from '@nestjs/swagger';
 import { Response } from 'express';
 import { UsersService } from './users.service';
 import { UsersImportService } from './users-import.service';
@@ -24,7 +32,7 @@ import { RolesGuard } from '@/common/guards/roles.guard';
 import { TenantGuard } from '@/common/guards/tenant.guard';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
-import { CurrentTenant } from '@/common/decorators/current-tenant.decorator';
+import {} from '@/common/decorators/current-tenant.decorator';
 import { ROLES } from '@/shared/constants/permissions';
 import { UserStatus } from '@prisma/client';
 import { OptionalIntPipe } from '@/common/pipes/optional-int.pipe';
@@ -36,7 +44,7 @@ import { OptionalIntPipe } from '@/common/pipes/optional-int.pipe';
 export class UsersController {
   constructor(
     private readonly usersService: UsersService,
-    private readonly usersImportService: UsersImportService,
+    private readonly usersImportService: UsersImportService
   ) {}
 
   @Post()
@@ -46,7 +54,7 @@ export class UsersController {
   create(
     @Param('campaignId') campaignId: string,
     @Body() createUserDto: CreateUserDto,
-    @CurrentUser('sub') createdBy: string,
+    @CurrentUser('sub') createdBy: string
   ) {
     return this.usersService.create(campaignId, createUserDto, createdBy);
   }
@@ -65,7 +73,7 @@ export class UsersController {
     @Query('status') status?: UserStatus,
     @Query('recruitedBy') recruitedBy?: string,
     @Query('territoryId') territoryId?: string,
-    @Query('search') search?: string,
+    @Query('search') search?: string
   ) {
     return this.usersService.findAll(campaignId, {
       role,
@@ -91,7 +99,7 @@ export class UsersController {
   getSubordinates(
     @Param('campaignId') campaignId: string,
     @Param('id') id: string,
-    @Query('maxDepth', new OptionalIntPipe({ min: 1, max: 20 })) maxDepth?: number,
+    @Query('maxDepth', new OptionalIntPipe({ min: 1, max: 20 })) maxDepth?: number
   ) {
     return this.usersService.getSubordinates(campaignId, id, maxDepth);
   }
@@ -103,7 +111,7 @@ export class UsersController {
   getHierarchyTree(
     @Param('campaignId') campaignId: string,
     @Param('id') id: string,
-    @Query('maxDepth', new OptionalIntPipe({ min: 1, max: 20 })) maxDepth?: number,
+    @Query('maxDepth', new OptionalIntPipe({ min: 1, max: 20 })) maxDepth?: number
   ) {
     return this.usersService.getHierarchyTree(campaignId, id, maxDepth || 5);
   }
@@ -124,7 +132,7 @@ export class UsersController {
     @Param('campaignId') campaignId: string,
     @Param('id') id: string,
     @Body() updateUserDto: UpdateUserDto,
-    @CurrentUser('sub') updatedBy: string,
+    @CurrentUser('sub') updatedBy: string
   ) {
     return this.usersService.update(campaignId, id, updateUserDto, updatedBy);
   }
@@ -135,7 +143,7 @@ export class UsersController {
   @ApiResponse({ status: 200, description: 'Territories assigned successfully' })
   assignTerritories(
     @Param('campaignId') campaignId: string,
-    @Body() assignTerritoryDto: AssignTerritoryDto,
+    @Body() assignTerritoryDto: AssignTerritoryDto
   ) {
     return this.usersService.assignTerritories(campaignId, assignTerritoryDto);
   }
@@ -147,7 +155,7 @@ export class UsersController {
   remove(
     @Param('campaignId') campaignId: string,
     @Param('id') id: string,
-    @CurrentUser('sub') deletedBy: string,
+    @CurrentUser('sub') deletedBy: string
   ) {
     return this.usersService.remove(campaignId, id, deletedBy);
   }
@@ -158,7 +166,7 @@ export class UsersController {
   @Roles(ROLES.CAMPAIGN_ADMIN, ROLES.COMANDO_CENTRAL)
   @ApiOperation({
     summary: 'Download CSV template for bulk user import',
-    description: 'Returns a CSV template file with example data for bulk importing users'
+    description: 'Returns a CSV template file with example data for bulk importing users',
   })
   @ApiResponse({
     status: 200,
@@ -167,10 +175,10 @@ export class UsersController {
       'text/csv': {
         schema: {
           type: 'string',
-          example: 'nombre,apellido,email,telefono,documento,rol,territorio,reclutador'
-        }
-      }
-    }
+          example: 'nombre,apellido,email,telefono,documento,rol,territorio,reclutador',
+        },
+      },
+    },
   })
   downloadTemplate(@Res() res: Response) {
     const template = this.usersImportService.getCsvTemplate();
@@ -185,7 +193,7 @@ export class UsersController {
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary: 'Validate CSV file before import',
-    description: 'Validates the CSV file structure and returns preview with any errors found'
+    description: 'Validates the CSV file structure and returns preview with any errors found',
   })
   @ApiBody({
     schema: {
@@ -194,10 +202,10 @@ export class UsersController {
         file: {
           type: 'string',
           format: 'binary',
-          description: 'CSV file to validate'
-        }
-      }
-    }
+          description: 'CSV file to validate',
+        },
+      },
+    },
   })
   @ApiResponse({
     status: 200,
@@ -215,17 +223,14 @@ export class UsersController {
             documento: '1234567890',
             rol: 'LIDER',
             territorio: '05001',
-            reclutador: ''
-          }
+            reclutador: '',
+          },
         ],
-        totalRows: 100
-      }
-    }
+        totalRows: 100,
+      },
+    },
   })
-  async validateCsvFile(
-    @Param('campaignId') campaignId: string,
-    @UploadedFile() file: any,
-  ) {
+  async validateCsvFile(@Param('campaignId') campaignId: string, @UploadedFile() file: any) {
     if (!file) {
       throw new BadRequestException('No file uploaded');
     }
@@ -243,7 +248,8 @@ export class UsersController {
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary: 'Import users from CSV file',
-    description: 'Imports multiple users from a CSV file. Generates temporary passwords for all users.'
+    description:
+      'Imports multiple users from a CSV file. Generates temporary passwords for all users.',
   })
   @ApiBody({
     schema: {
@@ -252,21 +258,21 @@ export class UsersController {
         file: {
           type: 'string',
           format: 'binary',
-          description: 'CSV file with users data'
+          description: 'CSV file with users data',
         },
         skipDuplicates: {
           type: 'boolean',
           default: true,
-          description: 'Skip users that already exist instead of failing'
-        }
-      }
-    }
+          description: 'Skip users that already exist instead of failing',
+        },
+      },
+    },
   })
   @ApiQuery({
     name: 'skipDuplicates',
     required: false,
     type: Boolean,
-    description: 'Skip duplicates (default: true)'
+    description: 'Skip duplicates (default: true)',
   })
   @ApiResponse({
     status: 201,
@@ -275,25 +281,23 @@ export class UsersController {
       example: {
         success: 95,
         failed: 5,
-        errors: [
-          { row: 12, email: 'test@example.com', error: 'Usuario ya existe' }
-        ],
+        errors: [{ row: 12, email: 'test@example.com', error: 'Usuario ya existe' }],
         users: [
           {
             id: 'user-uuid',
             email: 'user@example.com',
             name: 'Juan Pérez',
-            tempPassword: 'Abc123XyZ456'
-          }
-        ]
-      }
-    }
+            tempPassword: 'Abc123XyZ456',
+          },
+        ],
+      },
+    },
   })
   async importUsersFromCsv(
     @Param('campaignId') campaignId: string,
     @UploadedFile() file: any,
     @Query('skipDuplicates') skipDuplicates?: string,
-    @CurrentUser('sub') importedBy?: string,
+    @CurrentUser('sub') importedBy?: string
   ) {
     if (!file) {
       throw new BadRequestException('No file uploaded');
@@ -308,4 +312,3 @@ export class UsersController {
     return this.usersImportService.importUsersFromCsv(file.buffer, campaignId, skip, importedBy);
   }
 }
-

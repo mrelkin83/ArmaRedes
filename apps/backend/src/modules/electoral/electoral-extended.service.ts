@@ -28,19 +28,19 @@ export class ElectoralExtendedService {
     }
 
     // Verificar que no haya check-in previo sin check-out
-    const existingCheckIn = await this.prisma.$queryRaw`
+    const existingCheckIn = (await this.prisma.$queryRaw`
       SELECT * FROM witness_checkins
       WHERE "witnessId" = ${witness.id}
         AND "checkOutAt" IS NULL
       LIMIT 1
-    ` as any[];
+    `) as any[];
 
     if (existingCheckIn && existingCheckIn.length > 0) {
       throw new BadRequestException('Ya existe un check-in activo para este testigo');
     }
 
     // Crear check-in
-    const checkIn = await this.prisma.$executeRaw`
+    await this.prisma.$executeRaw`
       INSERT INTO witness_checkins (
         id, "witnessId", "electoralPostId", "checkInAt",
         latitude, longitude, notes, metadata, "createdAt", "updatedAt"
@@ -89,12 +89,12 @@ export class ElectoralExtendedService {
       throw new NotFoundException('Testigo no encontrado');
     }
 
-    const activeCheckIns = await this.prisma.$queryRaw`
+    const activeCheckIns = (await this.prisma.$queryRaw`
       SELECT * FROM witness_checkins
       WHERE "witnessId" = ${witness.id}
         AND "checkOutAt" IS NULL
       LIMIT 1
-    ` as any[];
+    `) as any[];
 
     if (!activeCheckIns || activeCheckIns.length === 0) {
       throw new BadRequestException('No hay check-in activo para hacer check-out');
@@ -121,7 +121,9 @@ export class ElectoralExtendedService {
     // Calcular duración
     const checkInTime = new Date(checkIn.checkInAt);
     const checkOutTime = new Date();
-    const durationMinutes = Math.floor((checkOutTime.getTime() - checkInTime.getTime()) / (1000 * 60));
+    const durationMinutes = Math.floor(
+      (checkOutTime.getTime() - checkInTime.getTime()) / (1000 * 60)
+    );
 
     this.logger.log(`Testigo ${userId} hizo check-out después de ${durationMinutes} minutos`);
 
@@ -148,12 +150,12 @@ export class ElectoralExtendedService {
       };
     }
 
-    const activeCheckIns = await this.prisma.$queryRaw`
+    const activeCheckIns = (await this.prisma.$queryRaw`
       SELECT * FROM witness_checkins
       WHERE "witnessId" = ${witness.id}
         AND "checkOutAt" IS NULL
       LIMIT 1
-    ` as any[];
+    `) as any[];
 
     return {
       hasActiveCheckIn: activeCheckIns && activeCheckIns.length > 0,
@@ -180,9 +182,10 @@ export class ElectoralExtendedService {
     }
 
     // Validar que los votos cuadren
-    const totalReported = resultsDto.results.reduce((sum, r) => sum + r.votes, 0) +
-                          resultsDto.blankVotes +
-                          resultsDto.nullVotes;
+    const totalReported =
+      resultsDto.results.reduce((sum, r) => sum + r.votes, 0) +
+      resultsDto.blankVotes +
+      resultsDto.nullVotes;
 
     if (totalReported !== resultsDto.totalVotes) {
       throw new BadRequestException(
@@ -216,7 +219,9 @@ export class ElectoralExtendedService {
       )
     `;
 
-    this.logger.log(`Resultados reportados para mesa ${resultsDto.electoralPostId} por testigo ${userId}`);
+    this.logger.log(
+      `Resultados reportados para mesa ${resultsDto.electoralPostId} por testigo ${userId}`
+    );
 
     return {
       success: true,
@@ -228,7 +233,7 @@ export class ElectoralExtendedService {
   /**
    * Obtener dashboard en tiempo real
    */
-  async getDashboard(campaignId?: string) {
+  async getDashboard(_campaignId?: string) {
     // Total de mesas
     const totalPosts = await this.prisma.electoralPost.count();
 
@@ -236,11 +241,11 @@ export class ElectoralExtendedService {
     const totalWitnesses = await this.prisma.electoralWitness.count();
 
     // Testigos activos (con check-in activo)
-    const activeWitnesses = await this.prisma.$queryRaw`
+    const activeWitnesses = (await this.prisma.$queryRaw`
       SELECT COUNT(DISTINCT "witnessId") as count
       FROM witness_checkins
       WHERE "checkOutAt" IS NULL
-    ` as any[];
+    `) as any[];
 
     // Incidentes reportados
     const incidents = await this.prisma.incident.groupBy({
@@ -250,26 +255,25 @@ export class ElectoralExtendedService {
 
     const incidentStats = {
       total: incidents.reduce((sum, i) => sum + i._count, 0),
-      open: incidents.find(i => i.status === 'OPEN')?._count || 0,
-      inProgress: incidents.find(i => i.status === 'IN_PROGRESS')?._count || 0,
-      resolved: incidents.find(i => i.status === 'RESOLVED')?._count || 0,
+      open: incidents.find((i) => i.status === 'OPEN')?._count || 0,
+      inProgress: incidents.find((i) => i.status === 'IN_PROGRESS')?._count || 0,
+      resolved: incidents.find((i) => i.status === 'RESOLVED')?._count || 0,
     };
 
     // Resultados reportados
-    const resultsReported = await this.prisma.$queryRaw`
+    const resultsReported = (await this.prisma.$queryRaw`
       SELECT COUNT(*) as count FROM electoral_results
-    ` as any[];
+    `) as any[];
 
     // Cobertura
-    const coverage = totalPosts > 0
-      ? Math.round((resultsReported[0]?.count || 0) / totalPosts * 100)
-      : 0;
+    const coverage =
+      totalPosts > 0 ? Math.round(((resultsReported[0]?.count || 0) / totalPosts) * 100) : 0;
 
     // Mesas por estado
-    const postsWithResults = await this.prisma.$queryRaw`
+    const postsWithResults = (await this.prisma.$queryRaw`
       SELECT COUNT(DISTINCT "electoralPostId") as count
       FROM electoral_results
-    ` as any[];
+    `) as any[];
 
     const postsWithWitnesses = totalWitnesses;
     const postsWithoutWitnesses = totalPosts - totalWitnesses;
@@ -362,10 +366,7 @@ export class ElectoralExtendedService {
           include: { territory: true },
         },
       },
-      orderBy: [
-        { severity: 'desc' },
-        { createdAt: 'desc' },
-      ],
+      orderBy: [{ severity: 'desc' }, { createdAt: 'desc' }],
       take: 20,
     });
   }

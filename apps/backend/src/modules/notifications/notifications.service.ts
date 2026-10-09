@@ -36,13 +36,11 @@ export class NotificationsService {
   constructor(
     private prisma: PrismaService,
     @Inject(forwardRef(() => NotificationsGateway))
-    private notificationsGateway: NotificationsGateway,
+    private notificationsGateway: NotificationsGateway
   ) {}
 
   async create(campaignId: string, createDto: CreateNotificationDto) {
-    const channels = createDto.channels?.length
-      ? createDto.channels
-      : [NotificationChannel.IN_APP];
+    const channels = createDto.channels?.length ? createDto.channels : [NotificationChannel.IN_APP];
 
     const notification = await this.prisma.notification.create({
       data: {
@@ -65,10 +63,7 @@ export class NotificationsService {
     this.notificationsGateway.emitNewNotification(createDto.userId, notification);
 
     const unreadCount = await this.getUnreadCount(campaignId, createDto.userId);
-    this.notificationsGateway.emitUnreadCountUpdate(
-      createDto.userId,
-      unreadCount.count,
-    );
+    this.notificationsGateway.emitUnreadCountUpdate(createDto.userId, unreadCount.count);
 
     return notification;
   }
@@ -81,13 +76,11 @@ export class NotificationsService {
       type?: string;
       limit?: number;
       offset?: number;
-    },
+    }
   ) {
     const limit = Math.min(
-      params?.limit && params.limit > 0
-        ? params.limit
-        : NotificationsService.DEFAULT_LIMIT,
-      NotificationsService.MAX_LIMIT,
+      params?.limit && params.limit > 0 ? params.limit : NotificationsService.DEFAULT_LIMIT,
+      NotificationsService.MAX_LIMIT
     );
 
     return this.prisma.notification.findMany({
@@ -193,7 +186,7 @@ export class NotificationsService {
   async updatePreferences(
     campaignId: string,
     userId: string,
-    updateDto: UpdateNotificationPreferencesDto,
+    updateDto: UpdateNotificationPreferencesDto
   ) {
     const existing = await this.prisma.notificationPreference.findUnique({
       where: { userId },
@@ -214,14 +207,14 @@ export class NotificationsService {
   private async createDefaultPreferences(
     campaignId: string,
     userId: string,
-    overrides?: Partial<UpdateNotificationPreferencesDto>,
+    overrides?: Partial<UpdateNotificationPreferencesDto>
   ) {
     const created = await this.prisma.notificationPreference.create({
       data: {
         userId,
         ...(this.toPreferencesColumns(
           overrides ?? {},
-          null,
+          null
         ) as Prisma.NotificationPreferenceUncheckedCreateInput),
       },
     });
@@ -236,7 +229,7 @@ export class NotificationsService {
    */
   private toPreferencesColumns(
     dto: Partial<UpdateNotificationPreferencesDto>,
-    currentMetadata: Prisma.JsonValue | null,
+    currentMetadata: Prisma.JsonValue | null
   ) {
     const data: Prisma.NotificationPreferenceUncheckedUpdateInput = {};
 
@@ -264,9 +257,7 @@ export class NotificationsService {
         ...(dto.rewardNotifications !== undefined
           ? { rewardNotifications: dto.rewardNotifications }
           : {}),
-        ...(dto.customSettings !== undefined
-          ? { customSettings: dto.customSettings }
-          : {}),
+        ...(dto.customSettings !== undefined ? { customSettings: dto.customSettings } : {}),
       } as Prisma.InputJsonValue;
     }
 
@@ -324,7 +315,7 @@ export class NotificationsService {
   private async sendToChannels(
     campaignId: string,
     userId: string,
-    notification: CreateNotificationDto & { channels: string[] },
+    notification: CreateNotificationDto & { channels: string[] }
   ) {
     const prefs = await this.getPreferences(campaignId, userId);
 
@@ -336,7 +327,7 @@ export class NotificationsService {
     };
 
     const targets = notification.channels.filter(
-      (channel) => channel !== 'IN_APP' && enabled[channel],
+      (channel) => channel !== 'IN_APP' && enabled[channel]
     );
 
     if (targets.length === 0) {
@@ -344,7 +335,7 @@ export class NotificationsService {
     }
 
     this.logger.debug(
-      `Notificación "${notification.title}" para ${userId} vía ${targets.join(', ')}`,
+      `Notificación "${notification.title}" para ${userId} vía ${targets.join(', ')}`
     );
 
     // El transporte externo (WhatsApp/SMS/Email/Push) lo realiza

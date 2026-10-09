@@ -18,7 +18,9 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       retryStrategy: (times: number) => {
         // Stop retrying after 3 attempts
         if (times > 3) {
-          this.logger.warn('⚠️ Redis connection failed after 3 attempts. Running without Redis cache.');
+          this.logger.warn(
+            '⚠️ Redis connection failed after 3 attempts. Running without Redis cache.'
+          );
           return null;
         }
         const delay = Math.min(times * 50, 2000);
@@ -38,7 +40,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       this.logger.log('✅ Redis connected successfully');
     });
 
-    this.client.on('error', (error) => {
+    this.client.on('error', (_error) => {
       this.isConnected = false;
       // Only log once to avoid spam
       if (!this.isConnected) {

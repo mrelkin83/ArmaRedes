@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/database/prisma/prisma.service';
 import { TenantSchemaService } from '@/database/prisma/tenant-schema.service';
@@ -18,7 +13,7 @@ export class RewardsService {
   constructor(
     private prisma: PrismaService,
     private tenantSchema: TenantSchemaService,
-    private pointsService: PointsService,
+    private pointsService: PointsService
   ) {}
 
   /** Referencias de tabla ya validadas para el tenant indicado. */
@@ -123,11 +118,7 @@ export class RewardsService {
   /**
    * Update a reward
    */
-  async update(
-    campaignId: string,
-    rewardId: string,
-    updateRewardDto: UpdateRewardDto,
-  ) {
+  async update(campaignId: string, rewardId: string, updateRewardDto: UpdateRewardDto) {
     const { rewards, rewardType } = await this.tables(campaignId);
 
     const updates: Prisma.Sql[] = [];
@@ -234,7 +225,7 @@ export class RewardsService {
           userId,
           reward.pointsCost,
           'REWARD_CLAIM',
-          `Canje de premio: ${reward.name}`,
+          `Canje de premio: ${reward.name}`
         );
       }
 
@@ -251,16 +242,15 @@ export class RewardsService {
       // Compensación: devolver la unidad reservada.
       if (reward.inventory !== null) {
         await this.prisma
-          .$executeRaw(Prisma.sql`
+          .$executeRaw(
+            Prisma.sql`
             UPDATE ${rewards}
             SET "inventory" = "inventory" + 1, "updatedAt" = NOW()
             WHERE "id" = ${rewardId}
-          `)
+          `
+          )
           .catch((rollbackError) =>
-            this.logger.error(
-              `No se pudo devolver el inventario de ${rewardId}`,
-              rollbackError,
-            ),
+            this.logger.error(`No se pudo devolver el inventario de ${rewardId}`, rollbackError)
           );
       }
 
@@ -272,7 +262,7 @@ export class RewardsService {
    * Get user's claims
    */
   async getMyClaims(campaignId: string, userId: string) {
-    const { claims, rewards, claimStatus } = await this.tables(campaignId);
+    const { claims, rewards } = await this.tables(campaignId);
 
     return this.prisma.$queryRaw<any[]>(Prisma.sql`
       SELECT
@@ -305,11 +295,7 @@ export class RewardsService {
       FROM ${claims} c
       JOIN ${rewards} r ON c."rewardId" = r."id"
       JOIN ${users} u ON c."userId" = u."id"
-      WHERE ${
-        status
-          ? Prisma.sql`c."status" = ${status}::${claimStatus}`
-          : Prisma.sql`TRUE`
-      }
+      WHERE ${status ? Prisma.sql`c."status" = ${status}::${claimStatus}` : Prisma.sql`TRUE`}
       ORDER BY c."claimedAt" DESC
     `);
   }
@@ -351,11 +337,7 @@ export class RewardsService {
   /**
    * Update claim status (admin approval workflow)
    */
-  async updateClaimStatus(
-    campaignId: string,
-    claimId: string,
-    updateClaimDto: UpdateClaimDto,
-  ) {
+  async updateClaimStatus(campaignId: string, claimId: string, updateClaimDto: UpdateClaimDto) {
     const { claims, rewards, claimStatus } = await this.tables(campaignId);
 
     const rows = await this.prisma.$queryRaw<any[]>(Prisma.sql`
@@ -388,7 +370,7 @@ export class RewardsService {
           claim.userId,
           reward.pointsCost,
           'REWARD_REFUND',
-          `Reembolso de premio rechazado: ${reward.name}`,
+          `Reembolso de premio rechazado: ${reward.name}`
         );
       }
 

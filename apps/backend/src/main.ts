@@ -57,13 +57,14 @@ async function bootstrap() {
       transformOptions: {
         enableImplicitConversion: true,
       },
-    }),
+    })
   );
 
   // Swagger documentation
   const config = new DocumentBuilder()
     .setTitle('ArmaRedes API')
-    .setDescription(`
+    .setDescription(
+      `
       🔴 SaaS Multi-Campaña para Movilización Política
 
       ## Arquitectura Genealógica
@@ -84,7 +85,8 @@ async function bootstrap() {
       ## Autenticación
 
       Usa Bearer token JWT en el header: \`Authorization: Bearer <token>\`
-    `)
+    `
+    )
     .setVersion('1.0')
     .addBearerAuth()
     .addTag('auth', 'Authentication endpoints')

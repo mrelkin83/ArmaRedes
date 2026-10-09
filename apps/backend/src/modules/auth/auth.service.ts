@@ -1,10 +1,5 @@
 import { randomUUID } from 'crypto';
-import {
-  Injectable,
-  UnauthorizedException,
-  ConflictException,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
@@ -25,7 +20,7 @@ export class AuthService {
     private tenantSchema: TenantSchemaService,
     private jwtService: JwtService,
     private configService: ConfigService,
-    private redisService: RedisService,
+    private redisService: RedisService
   ) {}
 
   /**
@@ -87,7 +82,7 @@ export class AuthService {
   private async loginCampaignUser(
     email: string,
     password: string,
-    campaignId: string,
+    campaignId: string
   ): Promise<AuthResponse> {
     // Verify campaign exists
     const campaign = await this.prisma.campaign.findUnique({
@@ -190,10 +185,7 @@ export class AuthService {
           where: {
             uniqueLink: invitationToken,
             status: 'PENDING',
-            OR: [
-              { expiresAt: null },
-              { expiresAt: { gt: new Date() } },
-            ],
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
           },
         });
 
@@ -222,7 +214,7 @@ export class AuthService {
         Prisma.sql`
           SELECT "hierarchyLevel" FROM ${usersTable}
           WHERE "id" = ${recruitedBy} LIMIT 1
-        `,
+        `
       );
 
       if (!recruiters[0]) {
@@ -345,14 +337,14 @@ export class AuthService {
         {
           secret: this.configService.get<string>('jwt.secret'),
           expiresIn: this.configService.get<string>('jwt.expiresIn'),
-        },
+        }
       ),
       this.jwtService.signAsync(
         { ...payload, type: 'refresh' },
         {
           secret: this.configService.get<string>('jwt.refreshSecret'),
           expiresIn: this.configService.get<string>('jwt.refreshExpiresIn'),
-        },
+        }
       ),
     ]);
 
@@ -378,12 +370,9 @@ export class AuthService {
   private async createHierarchyClosures(
     campaignId: string,
     userId: string,
-    recruiterId: string,
+    recruiterId: string
   ): Promise<void> {
-    const hierarchyTable = await this.tenantSchema.tableRef(
-      campaignId,
-      'user_hierarchy_closure',
-    );
+    const hierarchyTable = await this.tenantSchema.tableRef(campaignId, 'user_hierarchy_closure');
 
     // Self-reference (depth 0) using safe table reference
     await this.prisma.$executeRaw(

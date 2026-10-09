@@ -29,10 +29,7 @@ export class PermissionsService {
    * 2. If no user-specific permission, check role permissions
    * 3. Default to false if not found
    */
-  async hasPermission(
-    userId: string,
-    permissionCode: string,
-  ): Promise<boolean> {
+  async hasPermission(userId: string, permissionCode: string): Promise<boolean> {
     try {
       const check = await this.checkPermission(userId, permissionCode);
       return check.hasPermission;
@@ -45,10 +42,7 @@ export class PermissionsService {
   /**
    * Check permission with detailed information
    */
-  async checkPermission(
-    userId: string,
-    permissionCode: string,
-  ): Promise<PermissionCheck> {
+  async checkPermission(userId: string, permissionCode: string): Promise<PermissionCheck> {
     // Get user with their role
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -113,7 +107,7 @@ export class PermissionsService {
    */
   async hasPermissions(
     userId: string,
-    permissionCodes: string[],
+    permissionCodes: string[]
   ): Promise<Record<string, boolean>> {
     const results: Record<string, boolean> = {};
 
@@ -156,20 +150,21 @@ export class PermissionsService {
     });
 
     // Build permission map
-    const rolePermMap = new Map(
-      rolePermissions.map(rp => [rp.permission.code, rp.granted])
-    );
+    const rolePermMap = new Map(rolePermissions.map((rp) => [rp.permission.code, rp.granted]));
     const userPermMap = new Map(
-      userPermissions.map(up => [up.permission.code, {
-        granted: up.granted,
-        grantedBy: up.grantedBy,
-        reason: up.reason,
-        createdAt: up.createdAt,
-      }])
+      userPermissions.map((up) => [
+        up.permission.code,
+        {
+          granted: up.granted,
+          grantedBy: up.grantedBy,
+          reason: up.reason,
+          createdAt: up.createdAt,
+        },
+      ])
     );
 
     // Combine permissions
-    const permissions = allPermissions.map(perm => {
+    const permissions = allPermissions.map((perm) => {
       const userOverride = userPermMap.get(perm.code);
       const roleDefault = rolePermMap.get(perm.code) ?? false;
 
@@ -187,13 +182,16 @@ export class PermissionsService {
     });
 
     // Group by category
-    const grouped = permissions.reduce((acc, perm) => {
-      if (!acc[perm.category]) {
-        acc[perm.category] = [];
-      }
-      acc[perm.category].push(perm);
-      return acc;
-    }, {} as Record<string, typeof permissions>);
+    const grouped = permissions.reduce(
+      (acc, perm) => {
+        if (!acc[perm.category]) {
+          acc[perm.category] = [];
+        }
+        acc[perm.category].push(perm);
+        return acc;
+      },
+      {} as Record<string, typeof permissions>
+    );
 
     return {
       userId: user.id,
@@ -226,15 +224,10 @@ export class PermissionsService {
     }
 
     // Validate grantor has the permission they're trying to grant
-    const grantorHasPermission = await this.hasPermission(
-      dto.grantedBy,
-      dto.permissionCode,
-    );
+    const grantorHasPermission = await this.hasPermission(dto.grantedBy, dto.permissionCode);
 
     if (!grantorHasPermission) {
-      throw new ForbiddenException(
-        'You cannot grant a permission you do not have yourself',
-      );
+      throw new ForbiddenException('You cannot grant a permission you do not have yourself');
     }
 
     // Get previous value for audit
@@ -290,7 +283,7 @@ export class PermissionsService {
     });
 
     this.logger.log(
-      `Permission ${dto.permissionCode} ${dto.granted ? 'granted to' : 'denied from'} user ${dto.userId} by ${dto.grantedBy}`,
+      `Permission ${dto.permissionCode} ${dto.granted ? 'granted to' : 'denied from'} user ${dto.userId} by ${dto.grantedBy}`
     );
 
     return userPermission;
@@ -344,9 +337,7 @@ export class PermissionsService {
       },
     });
 
-    this.logger.log(
-      `User permission ${permissionCode} removed for user ${userId} by ${removedBy}`,
-    );
+    this.logger.log(`User permission ${permissionCode} removed for user ${userId} by ${removedBy}`);
 
     return { success: true };
   }
@@ -361,13 +352,16 @@ export class PermissionsService {
     });
 
     // Group by category
-    const grouped = permissions.reduce((acc, perm) => {
-      if (!acc[perm.category]) {
-        acc[perm.category] = [];
-      }
-      acc[perm.category].push(perm);
-      return acc;
-    }, {} as Record<PermissionCategory, typeof permissions>);
+    const grouped = permissions.reduce(
+      (acc, perm) => {
+        if (!acc[perm.category]) {
+          acc[perm.category] = [];
+        }
+        acc[perm.category].push(perm);
+        return acc;
+      },
+      {} as Record<PermissionCategory, typeof permissions>
+    );
 
     return { permissions, grouped };
   }
@@ -381,7 +375,7 @@ export class PermissionsService {
       include: { permission: true },
     });
 
-    return rolePermissions.map(rp => ({
+    return rolePermissions.map((rp) => ({
       ...rp.permission,
       granted: rp.granted,
     }));
@@ -407,9 +401,7 @@ export class PermissionsService {
     const hasPermission = await this.hasPermission(userId, permissionCode);
 
     if (!hasPermission) {
-      throw new ForbiddenException(
-        `Permission required: ${permissionCode}`,
-      );
+      throw new ForbiddenException(`Permission required: ${permissionCode}`);
     }
   }
 
@@ -418,11 +410,11 @@ export class PermissionsService {
    */
   async requireAnyPermission(userId: string, permissionCodes: string[]) {
     const results = await this.hasPermissions(userId, permissionCodes);
-    const hasAny = Object.values(results).some(granted => granted);
+    const hasAny = Object.values(results).some((granted) => granted);
 
     if (!hasAny) {
       throw new ForbiddenException(
-        `At least one of these permissions is required: ${permissionCodes.join(', ')}`,
+        `At least one of these permissions is required: ${permissionCodes.join(', ')}`
       );
     }
   }
@@ -432,11 +424,11 @@ export class PermissionsService {
    */
   async requireAllPermissions(userId: string, permissionCodes: string[]) {
     const results = await this.hasPermissions(userId, permissionCodes);
-    const missingPermissions = permissionCodes.filter(code => !results[code]);
+    const missingPermissions = permissionCodes.filter((code) => !results[code]);
 
     if (missingPermissions.length > 0) {
       throw new ForbiddenException(
-        `Missing required permissions: ${missingPermissions.join(', ')}`,
+        `Missing required permissions: ${missingPermissions.join(', ')}`
       );
     }
   }

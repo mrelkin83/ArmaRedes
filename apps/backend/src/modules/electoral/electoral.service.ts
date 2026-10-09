@@ -18,9 +18,10 @@ export class ElectoralService {
         name: createDto.name,
         address: createDto.address || '',
         territoryId: createDto.territoryId,
-        geoLocation: createDto.latitude && createDto.longitude 
-          ? { lat: createDto.latitude, lng: createDto.longitude } 
-          : {},
+        geoLocation:
+          createDto.latitude && createDto.longitude
+            ? { lat: createDto.latitude, lng: createDto.longitude }
+            : {},
         capacity: null,
         metadata: createDto.metadata || null,
       },

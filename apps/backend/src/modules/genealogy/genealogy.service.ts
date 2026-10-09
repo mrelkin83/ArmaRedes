@@ -106,11 +106,7 @@ export class GenealogyService {
   /**
    * Construir árbol recursivo desde los descendientes
    */
-  private async buildTree(
-    node: TreeNode,
-    allDescendants: any[],
-    maxDepth: number,
-  ): Promise<void> {
+  private async buildTree(node: TreeNode, allDescendants: any[], maxDepth: number): Promise<void> {
     // Encontrar hijos directos de este nodo
     const directChildren = await this.prisma.user.findMany({
       where: { recruitedBy: node.id },
@@ -120,7 +116,7 @@ export class GenealogyService {
     for (const child of directChildren) {
       // Contar descendientes de este hijo
       const childDescendants = allDescendants.filter(
-        (d) => d.ancestorId === child.id && d.depth > 0,
+        (d) => d.ancestorId === child.id && d.depth > 0
       ).length;
 
       // Contar hijos directos del hijo
@@ -280,7 +276,7 @@ export class GenealogyService {
           fullName: child.fullName,
           descendants,
         };
-      }),
+      })
     );
 
     // Ordenar por descendientes
@@ -342,7 +338,7 @@ export class GenealogyService {
    */
   async searchInTree(
     userId: string,
-    query: string,
+    query: string
   ): Promise<{ user: TreeNode; path: TreeNode[] }[]> {
     // Obtener todos los descendientes
     const descendants = await this.prisma.userHierarchyClosure.findMany({
@@ -361,7 +357,7 @@ export class GenealogyService {
     const matches = descendants.filter(
       (d) =>
         d.descendant.fullName.toLowerCase().includes(query.toLowerCase()) ||
-        d.descendant.email.toLowerCase().includes(query.toLowerCase()),
+        d.descendant.email.toLowerCase().includes(query.toLowerCase())
     );
 
     // Para cada match, obtener su path desde el usuario raíz
@@ -396,7 +392,7 @@ export class GenealogyService {
         const path = await this.getPath(user.id);
 
         return { user: userNode, path };
-      }),
+      })
     );
 
     return results;

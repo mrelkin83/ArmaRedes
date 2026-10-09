@@ -12,7 +12,7 @@ export const ROLES = {
   AUDITOR: 'AUDITOR',
 } as const;
 
-export type RoleType = typeof ROLES[keyof typeof ROLES];
+export type RoleType = (typeof ROLES)[keyof typeof ROLES];
 
 /**
  * Permission Matrix - RBAC

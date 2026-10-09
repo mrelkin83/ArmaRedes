@@ -5,7 +5,7 @@ import { Role } from '@prisma/client';
 export class AnalyticsFiltersDto {
   @ApiPropertyOptional({
     description: 'Fecha desde (formato ISO 8601)',
-    example: '2025-01-01T00:00:00.000Z'
+    example: '2025-01-01T00:00:00.000Z',
   })
   @IsOptional()
   @IsDateString()
@@ -13,7 +13,7 @@ export class AnalyticsFiltersDto {
 
   @ApiPropertyOptional({
     description: 'Fecha hasta (formato ISO 8601)',
-    example: '2025-12-31T23:59:59.999Z'
+    example: '2025-12-31T23:59:59.999Z',
   })
   @IsOptional()
   @IsDateString()
@@ -31,7 +31,7 @@ export class AnalyticsFiltersDto {
 
   @ApiPropertyOptional({
     description: 'Rol del usuario para filtrar',
-    enum: Role
+    enum: Role,
   })
   @IsOptional()
   @IsEnum(Role)
@@ -39,7 +39,7 @@ export class AnalyticsFiltersDto {
 
   @ApiPropertyOptional({
     description: 'Período de comparación (días)',
-    example: 30
+    example: 30,
   })
   @IsOptional()
   @IsInt()

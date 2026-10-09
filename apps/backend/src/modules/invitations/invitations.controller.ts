@@ -1,14 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Param,
-  Query,
-  UseGuards,
-  Req,
-  Patch,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Req, Patch } from '@nestjs/common';
 import { InvitationsService } from './invitations.service';
 import { CreateWhatsAppInvitationDto } from './dto';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
@@ -35,12 +25,9 @@ export class InvitationsController {
     ROLES.COORDINADOR,
     ROLES.ACTIVISTA,
     ROLES.TESTIGO_ELECTORAL,
-    ROLES.AUDITOR,
+    ROLES.AUDITOR
   )
-  async createWhatsAppInvitation(
-    @Req() req: any,
-    @Body() dto: CreateWhatsAppInvitationDto,
-  ) {
+  async createWhatsAppInvitation(@Req() req: any, @Body() dto: CreateWhatsAppInvitationDto) {
     const { campaignId, userId } = req.user;
     return this.invitationsService.createWhatsAppInvitation(campaignId, userId, dto);
   }
@@ -56,12 +43,12 @@ export class InvitationsController {
     ROLES.COORDINADOR,
     ROLES.ACTIVISTA,
     ROLES.TESTIGO_ELECTORAL,
-    ROLES.AUDITOR,
+    ROLES.AUDITOR
   )
   async getMyInvitations(
     @Req() req: any,
     @Query('status') status?: InvitationStatus,
-    @Query('channel') channel?: InvitationChannel,
+    @Query('channel') channel?: InvitationChannel
   ) {
     const { campaignId, userId } = req.user;
     return this.invitationsService.getUserInvitations(campaignId, userId, {
@@ -77,7 +64,7 @@ export class InvitationsController {
   @Public()
   async getInvitationByToken(
     @Param('token') token: string,
-    @Query('campaignId') campaignId: string,
+    @Query('campaignId') campaignId: string
   ) {
     return this.invitationsService.getInvitationByToken(campaignId, token);
   }
@@ -93,7 +80,7 @@ export class InvitationsController {
     ROLES.COORDINADOR,
     ROLES.ACTIVISTA,
     ROLES.TESTIGO_ELECTORAL,
-    ROLES.AUDITOR,
+    ROLES.AUDITOR
   )
   async revokeInvitation(@Req() req: any, @Param('id') invitationId: string) {
     const { campaignId, userId } = req.user;

@@ -63,7 +63,7 @@ export class TerritoriesService {
       type?: TerritoryType;
       parentId?: string;
       search?: string;
-    },
+    }
   ) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
@@ -108,10 +108,7 @@ export class TerritoriesService {
             },
           },
         },
-        orderBy: [
-          { type: 'asc' },
-          { name: 'asc' },
-        ],
+        orderBy: [{ type: 'asc' }, { name: 'asc' }],
       });
     });
   }
@@ -167,11 +164,7 @@ export class TerritoriesService {
   /**
    * Update a territory
    */
-  async update(
-    campaignId: string,
-    territoryId: string,
-    updateTerritoryDto: UpdateTerritoryDto,
-  ) {
+  async update(campaignId: string, territoryId: string, updateTerritoryDto: UpdateTerritoryDto) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
     });
@@ -291,9 +284,7 @@ export class TerritoriesService {
         orderBy: { name: 'asc' },
       });
 
-      return Promise.all(
-        rootTerritories.map((root) => this.buildTerritoryTree(root.id)),
-      );
+      return Promise.all(rootTerritories.map((root) => this.buildTerritoryTree(root.id)));
     });
   }
 
@@ -399,7 +390,7 @@ export class TerritoriesService {
     }
 
     const childrenTrees = await Promise.all(
-      territory.children.map((child) => this.buildTerritoryTree(child.id)),
+      territory.children.map((child) => this.buildTerritoryTree(child.id))
     );
 
     return {
@@ -426,7 +417,7 @@ export class TerritoriesService {
     }
 
     const descendants = await Promise.all(
-      children.map((child) => this.getAllDescendants(child.id)),
+      children.map((child) => this.getAllDescendants(child.id))
     );
 
     return [...children, ...descendants.flat()];
@@ -447,7 +438,7 @@ export class TerritoriesService {
 
     if (!allowedParents.includes(parentType)) {
       throw new BadRequestException(
-        `Invalid hierarchy: ${childType} cannot be child of ${parentType}`,
+        `Invalid hierarchy: ${childType} cannot be child of ${parentType}`
       );
     }
   }

@@ -1,6 +1,17 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../../database/prisma/prisma.service';
-import { CreateActivityDto, UpdateActivityDto, ApproveActivityDto, ActivityFiltersDto, ApprovalAction } from './dto';
+import {
+  CreateActivityDto,
+  UpdateActivityDto,
+  ApproveActivityDto,
+  ActivityFiltersDto,
+  ApprovalAction,
+} from './dto';
 import { ActivityStatus } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationChannel } from '../notifications/dto/create-notification.dto';
@@ -9,21 +20,18 @@ import { NotificationChannel } from '../notifications/dto/create-notification.dt
 export class ActivitiesService {
   constructor(
     private prisma: PrismaService,
-    private notificationsService: NotificationsService,
+    private notificationsService: NotificationsService
   ) {}
 
   /**
    * Obtener todos los tipos de actividades activos de una campaña
    */
-  async getActivityTypes(campaignId: string) {
+  async getActivityTypes(_campaignId: string) {
     return this.prisma.activityType.findMany({
       where: {
         isActive: true,
       },
-      orderBy: [
-        { category: 'asc' },
-        { name: 'asc' },
-      ],
+      orderBy: [{ category: 'asc' }, { name: 'asc' }],
     });
   }
 
@@ -93,7 +101,17 @@ export class ActivitiesService {
    * Listar actividades con filtros y paginación
    */
   async findAll(filters: ActivityFiltersDto) {
-    const { page = 1, limit = 20, search, status, activityTypeId, userId, territoryId, dateFrom, dateTo } = filters;
+    const {
+      page = 1,
+      limit = 20,
+      search,
+      status,
+      activityTypeId,
+      userId,
+      territoryId,
+      dateFrom,
+      dateTo,
+    } = filters;
 
     const skip = (page - 1) * limit;
 
@@ -278,7 +296,12 @@ export class ActivitiesService {
   /**
    * Aprobar o rechazar una actividad
    */
-  async approveOrReject(id: string, approverId: string, campaignId: string, approveActivityDto: ApproveActivityDto) {
+  async approveOrReject(
+    id: string,
+    approverId: string,
+    campaignId: string,
+    approveActivityDto: ApproveActivityDto
+  ) {
     const activity = await this.prisma.activity.findUnique({
       where: { id },
       include: {
@@ -291,7 +314,10 @@ export class ActivitiesService {
       throw new NotFoundException('Actividad no encontrada');
     }
 
-    if (activity.status !== ActivityStatus.PENDING && activity.status !== ActivityStatus.IN_REVIEW) {
+    if (
+      activity.status !== ActivityStatus.PENDING &&
+      activity.status !== ActivityStatus.IN_REVIEW
+    ) {
       throw new BadRequestException('Esta actividad ya fue procesada');
     }
 
@@ -334,7 +360,7 @@ export class ActivitiesService {
         activity.id,
         activity.userId,
         activity.points,
-        activity.activityType.name,
+        activity.activityType.name
       );
 
       // Crear notificación de actividad aprobada

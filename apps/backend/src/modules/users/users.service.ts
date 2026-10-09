@@ -14,13 +14,17 @@ import { User, UserStatus } from '@prisma/client';
 export class UsersService {
   constructor(
     private prisma: PrismaService,
-    private hierarchyService: HierarchyService,
+    private hierarchyService: HierarchyService
   ) {}
 
   /**
    * Create a new user in a campaign
    */
-  async create(campaignId: string, createUserDto: CreateUserDto, createdBy?: string): Promise<User> {
+  async create(
+    campaignId: string,
+    createUserDto: CreateUserDto,
+    _createdBy?: string
+  ): Promise<User> {
     const { email, phone, password, documentNumber, recruitedBy, ...userData } = createUserDto;
 
     // Get campaign schema
@@ -76,13 +80,13 @@ export class UsersService {
         await this.hierarchyService.createHierarchyClosures(
           campaign.schemaName,
           user.id,
-          recruitedBy,
+          recruitedBy
         );
 
         // Update hierarchy level
         const level = await this.hierarchyService.calculateHierarchyLevel(
           campaign.schemaName,
-          user.id,
+          user.id
         );
 
         await this.prisma.user.update({
@@ -115,7 +119,7 @@ export class UsersService {
       recruitedBy?: string;
       territoryId?: string;
       search?: string;
-    },
+    }
   ) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
@@ -243,7 +247,7 @@ export class UsersService {
     campaignId: string,
     userId: string,
     updateUserDto: UpdateUserDto,
-    updatedBy?: string,
+    updatedBy?: string
   ) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
@@ -269,8 +273,8 @@ export class UsersService {
         if (user.recruitedBy !== null && updateUserDto.recruitedBy !== user.recruitedBy) {
           throw new ForbiddenException(
             'VIOLACIÓN DEL CONTRATO TÉCNICO: La genealogía es inmutable. ' +
-            'El campo recruitedBy (parentId) NO puede modificarse una vez establecido. ' +
-            'La estructura arborescente debe permanecer rígida e inmutable.'
+              'El campo recruitedBy (parentId) NO puede modificarse una vez establecido. ' +
+              'La estructura arborescente debe permanecer rígida e inmutable.'
           );
         }
       }

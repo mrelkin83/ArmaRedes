@@ -19,7 +19,7 @@ import { ReportFiltersDto, ReportType } from './dto';
 export class ReportsService {
   constructor(
     private prisma: PrismaService,
-    private tenantSchema: TenantSchemaService,
+    private tenantSchema: TenantSchemaService
   ) {}
 
   private async tables(campaignId: string) {
@@ -37,10 +37,7 @@ export class ReportsService {
     };
   }
 
-  private dateConditions(
-    filters: ReportFiltersDto,
-    column: Prisma.Sql,
-  ): Prisma.Sql[] {
+  private dateConditions(filters: ReportFiltersDto, column: Prisma.Sql): Prisma.Sql[] {
     const conditions: Prisma.Sql[] = [];
 
     if (filters.dateFrom) {
@@ -80,19 +77,16 @@ export class ReportsService {
    * Generate activities report
    */
   async generateActivitiesReport(campaignId: string, filters: ReportFiltersDto) {
-    const { activities, activityTypes, territories, users } =
-      await this.tables(campaignId);
+    const { activities, activityTypes, territories, users } = await this.tables(campaignId);
 
     const conditions = [
       ...this.dateConditions(filters, Prisma.sql`a."createdAt"`),
-      ...(filters.territoryId
-        ? [Prisma.sql`a."territoryId" = ${filters.territoryId}`]
-        : []),
+      ...(filters.territoryId ? [Prisma.sql`a."territoryId" = ${filters.territoryId}`] : []),
       ...(filters.userIds?.length
         ? [
             Prisma.sql`a."userId" IN (${Prisma.join(
               filters.userIds.map((id) => Prisma.sql`${id}`),
-              ', ',
+              ', '
             )})`,
           ]
         : []),
@@ -345,8 +339,7 @@ export class ReportsService {
    * Colombia). Ahora es una sola agregación.
    */
   async generateTerritoriesReport(campaignId: string, filters: ReportFiltersDto) {
-    const { users, activities, territories, userTerritories } =
-      await this.tables(campaignId);
+    const { users, activities, territories, userTerritories } = await this.tables(campaignId);
 
     const territoryFilter = filters.territoryId
       ? Prisma.sql`WHERE t."id" = ${filters.territoryId}`
@@ -411,15 +404,11 @@ export class ReportsService {
   /**
    * Generate gamification report
    */
-  async generateGamificationReport(
-    campaignId: string,
-    filters: ReportFiltersDto,
-  ) {
+  async generateGamificationReport(campaignId: string, filters: ReportFiltersDto) {
     const { users, ranks, badges, userBadges } = await this.tables(campaignId);
 
-    const [pointsDistribution, rankDistribution, badgeStats] = await Promise.all(
-      [
-        this.prisma.$queryRaw<any[]>(Prisma.sql`
+    const [pointsDistribution, rankDistribution, badgeStats] = await Promise.all([
+      this.prisma.$queryRaw<any[]>(Prisma.sql`
           SELECT
             CASE
               WHEN u."points" = 0 THEN '0'
@@ -435,7 +424,7 @@ export class ReportsService {
           GROUP BY "range"
           ORDER BY MIN(u."points")
         `),
-        this.prisma.$queryRaw<any[]>(Prisma.sql`
+      this.prisma.$queryRaw<any[]>(Prisma.sql`
           SELECT
             r."name" AS "rankName",
             r."code" AS "rankCode",
@@ -449,7 +438,7 @@ export class ReportsService {
           GROUP BY r."id", r."name", r."code", r."minPoints", r."maxPoints"
           ORDER BY r."minPoints"
         `),
-        this.prisma.$queryRaw<any[]>(Prisma.sql`
+      this.prisma.$queryRaw<any[]>(Prisma.sql`
           SELECT
             b."name" AS "badgeName",
             b."code" AS "badgeCode",
@@ -461,8 +450,7 @@ export class ReportsService {
           GROUP BY b."id", b."name", b."code", b."description"
           ORDER BY "earnedCount" DESC
         `),
-      ],
-    );
+    ]);
 
     return {
       campaign: await this.campaignHeader(campaignId),

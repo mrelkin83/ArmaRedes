@@ -15,7 +15,7 @@ export class PointsService {
     type: PointsTransactionType,
     description: string,
     activityId?: string,
-    metadata?: Record<string, any>,
+    metadata?: Record<string, any>
   ) {
     // Obtener balance actual
     const user = await this.prisma.user.findUnique({
@@ -61,7 +61,7 @@ export class PointsService {
     amount: number,
     type: PointsTransactionType,
     description: string,
-    metadata?: Record<string, any>,
+    metadata?: Record<string, any>
   ) {
     // Obtener balance actual
     const user = await this.prisma.user.findUnique({

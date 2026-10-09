@@ -6,7 +6,6 @@ import { Role } from '@prisma/client';
 
 describe('HierarchyService', () => {
   let service: HierarchyService;
-  let prismaService: PrismaService;
 
   const schemaName = 'campaign_test';
 
@@ -44,14 +43,10 @@ describe('HierarchyService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        HierarchyService,
-        { provide: PrismaService, useValue: mockPrismaService },
-      ],
+      providers: [HierarchyService, { provide: PrismaService, useValue: mockPrismaService }],
     }).compile();
 
     service = module.get<HierarchyService>(HierarchyService);
-    prismaService = module.get<PrismaService>(PrismaService);
 
     jest.clearAllMocks();
   });
@@ -65,11 +60,7 @@ describe('HierarchyService', () => {
         depth: 1,
       });
 
-      const result = await service.canManageUser(
-        schemaName,
-        mockManager.id,
-        mockSubordinate.id,
-      );
+      const result = await service.canManageUser(schemaName, mockManager.id, mockSubordinate.id);
 
       expect(result).toBe(true);
       expect(mockPrismaService.userHierarchyClosure.findFirst).toHaveBeenCalledWith(
@@ -79,18 +70,14 @@ describe('HierarchyService', () => {
             descendantId: mockSubordinate.id,
             depth: { gt: 0 },
           }),
-        }),
+        })
       );
     });
 
     it('should return false if manager does not exist', async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(null);
 
-      const result = await service.canManageUser(
-        schemaName,
-        'invalid-manager',
-        mockSubordinate.id,
-      );
+      const result = await service.canManageUser(schemaName, 'invalid-manager', mockSubordinate.id);
 
       expect(result).toBe(false);
     });
@@ -99,11 +86,7 @@ describe('HierarchyService', () => {
       const nonManager = { ...mockManager, role: Role.ACTIVISTA };
       mockPrismaService.user.findUnique.mockResolvedValue(nonManager);
 
-      const result = await service.canManageUser(
-        schemaName,
-        nonManager.id,
-        mockSubordinate.id,
-      );
+      const result = await service.canManageUser(schemaName, nonManager.id, mockSubordinate.id);
 
       expect(result).toBe(false);
     });
@@ -112,11 +95,7 @@ describe('HierarchyService', () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockManager);
       mockPrismaService.userHierarchyClosure.findFirst.mockResolvedValue(null);
 
-      const result = await service.canManageUser(
-        schemaName,
-        mockManager.id,
-        'unrelated-user',
-      );
+      const result = await service.canManageUser(schemaName, mockManager.id, 'unrelated-user');
 
       expect(result).toBe(false);
     });
@@ -158,7 +137,7 @@ describe('HierarchyService', () => {
             ancestorId: mockManager.id,
             depth: { gt: 0 },
           }),
-        }),
+        })
       );
     });
 
@@ -172,7 +151,7 @@ describe('HierarchyService', () => {
           where: expect.objectContaining({
             depth: { lte: 1, gt: 0 },
           }),
-        }),
+        })
       );
     });
 
@@ -204,9 +183,7 @@ describe('HierarchyService', () => {
     ];
 
     it('should return all ancestors in hierarchy chain', async () => {
-      mockPrismaService.userHierarchyClosure.findMany.mockResolvedValue(
-        mockAncestorClosures,
-      );
+      mockPrismaService.userHierarchyClosure.findMany.mockResolvedValue(mockAncestorClosures);
 
       const result = await service.getAncestors(schemaName, mockSubordinate.id);
 
@@ -219,7 +196,7 @@ describe('HierarchyService', () => {
             descendantId: mockSubordinate.id,
             depth: { gt: 0 },
           }),
-        }),
+        })
       );
     });
 
@@ -268,7 +245,7 @@ describe('HierarchyService', () => {
           where: {
             recruitedBy: mockManager.id,
           },
-        }),
+        })
       );
     });
   });
@@ -294,7 +271,7 @@ describe('HierarchyService', () => {
             descendantId: newUserId,
             depth: 0,
           },
-        }),
+        })
       );
 
       // Should create closures for all ancestors (2 ancestors = 3 total creates including self)
@@ -332,7 +309,7 @@ describe('HierarchyService', () => {
       });
 
       await expect(
-        service.validateCanManage(schemaName, mockManager.id, mockSubordinate.id),
+        service.validateCanManage(schemaName, mockManager.id, mockSubordinate.id)
       ).resolves.not.toThrow();
     });
 
@@ -341,7 +318,7 @@ describe('HierarchyService', () => {
       mockPrismaService.userHierarchyClosure.findFirst.mockResolvedValue(null);
 
       await expect(
-        service.validateCanManage(schemaName, mockManager.id, 'unrelated-user'),
+        service.validateCanManage(schemaName, mockManager.id, 'unrelated-user')
       ).rejects.toThrow(ForbiddenException);
     });
   });

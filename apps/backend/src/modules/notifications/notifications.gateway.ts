@@ -8,19 +8,22 @@ import {
   MessageBody,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Logger, UseGuards } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 
 @WebSocketGateway({
   cors: {
-    origin: ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:3002', 'http://localhost:3003'],
+    origin: [
+      'http://localhost:3000',
+      'http://localhost:3001',
+      'http://localhost:3002',
+      'http://localhost:3003',
+    ],
     credentials: true,
   },
   namespace: '/notifications',
 })
-export class NotificationsGateway
-  implements OnGatewayConnection, OnGatewayDisconnect
-{
+export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server: Server;
 
@@ -31,7 +34,8 @@ export class NotificationsGateway
 
   async handleConnection(client: Socket) {
     try {
-      const token = client.handshake.auth.token || client.handshake.headers.authorization?.split(' ')[1];
+      const token =
+        client.handshake.auth.token || client.handshake.headers.authorization?.split(' ')[1];
 
       if (!token) {
         this.logger.warn(`Client ${client.id} attempted to connect without token`);
@@ -66,7 +70,10 @@ export class NotificationsGateway
         campaignId,
       });
     } catch (error: any) {
-      this.logger.error(`Error authenticating client ${client.id}:`, error?.message || 'Unknown error');
+      this.logger.error(
+        `Error authenticating client ${client.id}:`,
+        error?.message || 'Unknown error'
+      );
       client.disconnect();
     }
   }
@@ -89,7 +96,7 @@ export class NotificationsGateway
   @SubscribeMessage('subscribe')
   handleSubscribe(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { userId: string; campaignId: string },
+    @MessageBody() data: { userId: string; campaignId: string }
   ) {
     client.join(`user:${data.userId}`);
     client.join(`campaign:${data.campaignId}`);
@@ -106,7 +113,7 @@ export class NotificationsGateway
   @SubscribeMessage('unsubscribe')
   handleUnsubscribe(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { userId: string; campaignId: string },
+    @MessageBody() data: { userId: string; campaignId: string }
   ) {
     client.leave(`user:${data.userId}`);
     client.leave(`campaign:${data.campaignId}`);

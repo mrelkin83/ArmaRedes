@@ -4,7 +4,7 @@ import { Response } from 'express';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { ReportsService } from './reports.service';
 import { ExportService } from './export.service';
-import { ReportFiltersDto, ReportType, ReportFormat } from './dto';
+import { ReportFiltersDto, ReportFormat } from './dto';
 
 @ApiTags('Reports')
 @ApiBearerAuth()
@@ -13,7 +13,7 @@ import { ReportFiltersDto, ReportType, ReportFormat } from './dto';
 export class ReportsController {
   constructor(
     private readonly reportsService: ReportsService,
-    private readonly exportService: ExportService,
+    private readonly exportService: ExportService
   ) {}
 
   @Get()
@@ -28,7 +28,7 @@ export class ReportsController {
   @ApiResponse({ status: 200, description: 'Reporte de actividades generado' })
   async getActivitiesReport(
     @Param('campaignId') campaignId: string,
-    @Query() filters: ReportFiltersDto,
+    @Query() filters: ReportFiltersDto
   ) {
     return this.reportsService.generateActivitiesReport(campaignId, filters);
   }
@@ -38,7 +38,7 @@ export class ReportsController {
   @ApiResponse({ status: 200, description: 'Reporte de usuarios generado' })
   async getUsersReport(
     @Param('campaignId') campaignId: string,
-    @Query() filters: ReportFiltersDto,
+    @Query() filters: ReportFiltersDto
   ) {
     return this.reportsService.generateUsersReport(campaignId, filters);
   }
@@ -48,7 +48,7 @@ export class ReportsController {
   @ApiResponse({ status: 200, description: 'Reporte de territorios generado' })
   async getTerritoriesReport(
     @Param('campaignId') campaignId: string,
-    @Query() filters: ReportFiltersDto,
+    @Query() filters: ReportFiltersDto
   ) {
     return this.reportsService.generateTerritoriesReport(campaignId, filters);
   }
@@ -58,7 +58,7 @@ export class ReportsController {
   @ApiResponse({ status: 200, description: 'Reporte de gamificación generado' })
   async getGamificationReport(
     @Param('campaignId') campaignId: string,
-    @Query() filters: ReportFiltersDto,
+    @Query() filters: ReportFiltersDto
   ) {
     return this.reportsService.generateGamificationReport(campaignId, filters);
   }
@@ -70,7 +70,7 @@ export class ReportsController {
   async exportActivitiesReport(
     @Param('campaignId') campaignId: string,
     @Query() filters: ReportFiltersDto,
-    @Res() res: Response,
+    @Res() res: Response
   ) {
     const reportData = await this.reportsService.generateActivitiesReport(campaignId, filters);
     const format = filters.format || ReportFormat.PDF;
@@ -82,7 +82,10 @@ export class ReportsController {
       res.send(buffer);
     } else if (format === ReportFormat.EXCEL) {
       const buffer = await this.exportService.generateExcel(reportData, 'activities');
-      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
       res.setHeader('Content-Disposition', `attachment; filename="reporte-actividades.xlsx"`);
       res.send(buffer);
     } else {
@@ -97,7 +100,7 @@ export class ReportsController {
   async exportUsersReport(
     @Param('campaignId') campaignId: string,
     @Query() filters: ReportFiltersDto,
-    @Res() res: Response,
+    @Res() res: Response
   ) {
     const reportData = await this.reportsService.generateUsersReport(campaignId, filters);
     const format = filters.format || ReportFormat.PDF;
@@ -109,7 +112,10 @@ export class ReportsController {
       res.send(buffer);
     } else if (format === ReportFormat.EXCEL) {
       const buffer = await this.exportService.generateExcel(reportData, 'users');
-      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
       res.setHeader('Content-Disposition', `attachment; filename="reporte-usuarios.xlsx"`);
       res.send(buffer);
     } else {
@@ -124,7 +130,7 @@ export class ReportsController {
   async exportTerritoriesReport(
     @Param('campaignId') campaignId: string,
     @Query() filters: ReportFiltersDto,
-    @Res() res: Response,
+    @Res() res: Response
   ) {
     const reportData = await this.reportsService.generateTerritoriesReport(campaignId, filters);
     const format = filters.format || ReportFormat.PDF;
@@ -136,7 +142,10 @@ export class ReportsController {
       res.send(buffer);
     } else if (format === ReportFormat.EXCEL) {
       const buffer = await this.exportService.generateExcel(reportData, 'territories');
-      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
       res.setHeader('Content-Disposition', `attachment; filename="reporte-territorios.xlsx"`);
       res.send(buffer);
     } else {
@@ -151,7 +160,7 @@ export class ReportsController {
   async exportGamificationReport(
     @Param('campaignId') campaignId: string,
     @Query() filters: ReportFiltersDto,
-    @Res() res: Response,
+    @Res() res: Response
   ) {
     const reportData = await this.reportsService.generateGamificationReport(campaignId, filters);
     const format = filters.format || ReportFormat.PDF;
@@ -163,7 +172,10 @@ export class ReportsController {
       res.send(buffer);
     } else if (format === ReportFormat.EXCEL) {
       const buffer = await this.exportService.generateExcel(reportData, 'gamification');
-      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
       res.setHeader('Content-Disposition', `attachment; filename="reporte-gamificacion.xlsx"`);
       res.send(buffer);
     } else {

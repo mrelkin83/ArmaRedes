@@ -13,13 +13,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import {
-  ApiTags,
-  ApiBearerAuth,
-  ApiOperation,
-  ApiResponse,
-  ApiConsumes,
-} from '@nestjs/swagger';
+import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse, ApiConsumes } from '@nestjs/swagger';
 import { Roles } from '@/common/decorators';
 import { ROLES } from '@/shared/constants/permissions';
 import { VotingCentersService } from './voting-centers.service';
@@ -52,7 +46,7 @@ import {
 export class VotingCentersController {
   constructor(
     private readonly service: VotingCentersService,
-    private readonly fileStorage: FileStorageService,
+    private readonly fileStorage: FileStorageService
   ) {}
 
   // ==========================================================================
@@ -204,21 +198,13 @@ export class VotingCentersController {
 
   @Post('witnesses/:id/checkin')
   @ApiOperation({ summary: 'Registrar llegada al puesto' })
-  checkIn(
-    @Param('id') id: string,
-    @Body() dto: WitnessCheckInV2Dto,
-    @Request() req: any,
-  ) {
+  checkIn(@Param('id') id: string, @Body() dto: WitnessCheckInV2Dto, @Request() req: any) {
     return this.service.checkIn(id, req.user.userId, dto);
   }
 
   @Post('witnesses/:id/checkout')
   @ApiOperation({ summary: 'Registrar salida del puesto' })
-  checkOut(
-    @Param('id') id: string,
-    @Body() dto: WitnessCheckOutV2Dto,
-    @Request() req: any,
-  ) {
+  checkOut(@Param('id') id: string, @Body() dto: WitnessCheckOutV2Dto, @Request() req: any) {
     return this.service.checkOut(id, req.user.userId, dto);
   }
 

@@ -16,7 +16,7 @@ export class InvitationsService {
   async createWhatsAppInvitation(
     campaignId: string,
     inviterId: string,
-    dto: CreateWhatsAppInvitationDto,
+    dto: CreateWhatsAppInvitationDto
   ) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
@@ -162,7 +162,7 @@ Este enlace es personal y te conecta directamente con ${inviter.fullName}.
   async getUserInvitations(
     campaignId: string,
     userId: string,
-    filters?: { status?: InvitationStatus; channel?: InvitationChannel },
+    filters?: { status?: InvitationStatus; channel?: InvitationChannel }
   ) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
