@@ -1,0 +1,158 @@
+╔════════════════════════════════════════════════════════════════╗
+║                                                                ║
+║       🚀 INICIAR DEPLOYMENT - COMANDOS RÁPIDOS 🚀             ║
+║                                                                ║
+╚════════════════════════════════════════════════════════════════╝
+
+📋 INFORMACIÓN QUE NECESITAS:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. IP del VPS: _______________
+2. Usuario SSH: root
+3. Password SSH: _______________
+4. Dominio: _______________
+5. URL Repositorio: https://github.com/_______________/ArmaRedes.git
+
+
+🎯 PASOS RÁPIDOS (COPY/PASTE):
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+PASO 1: SUBIR CÓDIGO A GITHUB
+────────────────────────────────
+
+cd C:\ArmaRedes
+git init
+git add .
+git commit -m "Production deployment ready"
+git remote add origin https://github.com/TU-USUARIO/ArmaRedes.git
+git push -u origin main
+
+
+PASO 2: CONECTAR AL VPS
+────────────────────────────────
+
+ssh root@TU_IP_DEL_VPS
+
+(Ingresa la contraseña cuando te la pida)
+
+
+PASO 3: EJECUTAR EN EL SERVIDOR
+────────────────────────────────
+
+apt update && apt upgrade -y
+apt install -y git
+cd ~
+git clone https://github.com/TU-USUARIO/ArmaRedes.git
+cd ArmaRedes
+chmod +x deploy-server-optimized.sh
+./deploy-server-optimized.sh
+
+
+PASO 4: RESPONDER PREGUNTAS
+────────────────────────────────
+
+? Ingresa tu dominio principal:
+→ tudominio.com
+
+? URL del repositorio Git:
+→ https://github.com/TU-USUARIO/ArmaRedes.git
+
+¿Deseas editar .env ahora?
+→ n
+
+
+PASO 5: ESPERAR 30-45 MINUTOS
+────────────────────────────────
+
+El script instalará y configurará todo automáticamente.
+Verás progreso en pantalla. NO cierres la terminal.
+
+
+PASO 6: VERIFICAR
+────────────────────────────────
+
+En tu navegador:
+
+1. https://tudominio.com
+   → Debería cargar la página de login
+
+2. https://api.tudominio.com/api/v1/health
+   → Debería responder: {"status":"ok"}
+
+
+PASO 7: LOGIN
+────────────────────────────────
+
+URL: https://tudominio.com
+Email: superadmin@armaredes.com
+Password: SuperAdmin123!
+
+
+✅ SI FUNCIONA: ¡DEPLOYMENT EXITOSO!
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+
+📊 COMANDOS ÚTILES EN EL SERVIDOR:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Ver estado de servicios:
+pm2 status
+
+Ver logs en tiempo real:
+pm2 logs
+
+Monitoreo de recursos:
+pm2 monit
+
+Reiniciar todo:
+pm2 restart all
+
+Actualizar aplicación:
+cd ~/ArmaRedes && ./update-server.sh
+
+
+🆘 SI ALGO FALLA:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Ver logs de error:
+pm2 logs armaredes-backend --lines 100
+pm2 logs armaredes-frontend --lines 100
+
+Reiniciar servicios:
+pm2 restart all
+
+Verificar base de datos:
+cd ~/ArmaRedes/apps/backend
+npx prisma db push
+npm run prisma:seed
+
+
+📚 DOCUMENTACIÓN COMPLETA:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+DEPLOYMENT-INICIO-AHORA.md     → Guía completa paso a paso
+CAPACIDAD-VPS-ANALISIS.md      → Análisis de tu servidor
+DEPLOYMENT-OPTIMIZADO-README.md → Referencia técnica
+
+
+💪 TU VPS PUEDE MANEJAR:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ 20,000-50,000 usuarios genealógicos
+✅ 50-100 campañas simultáneas
+✅ 1,000-2,000 usuarios activos concurrentes
+✅ 5-10 organizaciones independientes
+
+
+📞 SOPORTE:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Ing. Elkin Liñan
+📧 mr.elkin@hotmail.com
+📱 +57 312 413 2002
+🌐 www.kgbsystem.com
+
+
+════════════════════════════════════════════════════════════════
+     ¡ÉXITO EN TU DEPLOYMENT! 🚀
+════════════════════════════════════════════════════════════════
