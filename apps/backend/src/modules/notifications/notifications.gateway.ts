@@ -5,7 +5,6 @@ import {
   OnGatewayConnection,
   OnGatewayDisconnect,
   ConnectedSocket,
-  MessageBody,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { Logger } from '@nestjs/common';
@@ -44,8 +43,15 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
       }
 
       const payload = await this.jwtService.verifyAsync(token);
-      const userId = payload.userId;
+      // El JWT de acceso guarda el id del usuario en `sub`; `userId` no existe
+      // en el payload y dejaba todos los sockets en la sala `user:undefined`.
+      const userId = payload.sub ?? payload.userId;
       const campaignId = payload.campaignId;
+      if (!userId) {
+        this.logger.warn(`Client ${client.id} sent a token without subject`);
+        client.disconnect();
+        return;
+      }
 
       client.data.userId = userId;
       client.data.campaignId = campaignId;
@@ -93,38 +99,25 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
     this.logger.log(`Client ${client.id} disconnected - User: ${userId}`);
   }
 
+  // Las salas salen siempre de la identidad autenticada del socket, nunca del
+  // cuerpo del mensaje: si no, cualquier cliente podría unirse a la sala de otro
+  // usuario o de otra campaña y leer sus notificaciones.
   @SubscribeMessage('subscribe')
-  handleSubscribe(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() data: { userId: string; campaignId: string }
-  ) {
-    client.join(`user:${data.userId}`);
-    client.join(`campaign:${data.campaignId}`);
+  handleSubscribe(@ConnectedSocket() client: Socket) {
+    const { userId, campaignId } = client.data;
+    client.join(`user:${userId}`);
+    client.join(`campaign:${campaignId}`);
 
-    return {
-      event: 'subscribed',
-      data: {
-        userId: data.userId,
-        campaignId: data.campaignId,
-      },
-    };
+    return { event: 'subscribed', data: { userId, campaignId } };
   }
 
   @SubscribeMessage('unsubscribe')
-  handleUnsubscribe(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() data: { userId: string; campaignId: string }
-  ) {
-    client.leave(`user:${data.userId}`);
-    client.leave(`campaign:${data.campaignId}`);
+  handleUnsubscribe(@ConnectedSocket() client: Socket) {
+    const { userId, campaignId } = client.data;
+    client.leave(`user:${userId}`);
+    client.leave(`campaign:${campaignId}`);
 
-    return {
-      event: 'unsubscribed',
-      data: {
-        userId: data.userId,
-        campaignId: data.campaignId,
-      },
-    };
+    return { event: 'unsubscribed', data: { userId, campaignId } };
   }
 
   // Emit notification to specific user

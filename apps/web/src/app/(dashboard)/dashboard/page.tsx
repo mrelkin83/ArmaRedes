@@ -1,151 +1,107 @@
 'use client';
 
+import Link from 'next/link';
+import { AlertCircle, Plus, RefreshCw } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
-import { Users, Network, Activity as ActivityIcon, Trophy } from 'lucide-react';
+import { useMissions, useProgress } from '@/hooks/useGamification';
+import { RankHero } from '@/components/engagement/RankHero';
+import { StreakCard } from '@/components/engagement/StreakCard';
+import { MissionList } from '@/components/engagement/MissionList';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Cargando">
+      <Skeleton className="h-52 w-full rounded-xl" />
+      <Skeleton className="h-28 w-full rounded-xl" />
+      <Skeleton className="h-64 w-full rounded-xl" />
+    </div>
+  );
+}
+
+function ErrorState({ onRetry }: { onRetry: () => void }) {
+  return (
+    <Card className="flex flex-col items-center gap-3 p-8 text-center">
+      <AlertCircle className="h-10 w-10 text-muted-foreground" />
+      <div>
+        <p className="font-semibold">No pudimos cargar tu progreso</p>
+        <p className="text-sm text-muted-foreground">
+          Revisa tu conexión e inténtalo de nuevo en un momento.
+        </p>
+      </div>
+      <Button variant="outline" onClick={onRetry}>
+        <RefreshCw className="h-4 w-4" />
+        Reintentar
+      </Button>
+    </Card>
+  );
+}
 
 export default function DashboardPage() {
   const { user } = useAuthStore();
+  const progress = useProgress();
+  const missions = useMissions();
 
   if (!user) {
     return <div>Cargando...</div>;
   }
 
+  const firstName = user.fullName?.split(' ')[0] ?? '';
+
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
+    <div className="mx-auto max-w-3xl space-y-4">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-        <p className="mt-2 text-gray-600">
-          Bienvenido, <span className="font-medium">{user.fullName}</span>
+        <h1 className="text-2xl font-bold sm:text-3xl">Hola, {firstName} 👋</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Sigue sumando acciones de campo y sube de rango.
         </p>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Total Reclutas"
-          value="0"
-          icon={Users}
-          color="blue"
-        />
-        <StatCard
-          title="Mi Red"
-          value="0 niveles"
-          icon={Network}
-          color="green"
-        />
-        <StatCard
-          title="Actividades"
-          value="0"
-          icon={ActivityIcon}
-          color="purple"
-        />
-        <StatCard
-          title="Puntos"
-          value="0"
-          icon={Trophy}
-          color="yellow"
-        />
-      </div>
+      <Link
+        href="/actividades?nueva=1"
+        className={cn(buttonVariants({ size: 'lg' }), 'w-full sm:w-auto')}
+      >
+        <Plus className="h-5 w-5" />
+        Registrar acción
+      </Link>
 
-      {/* User Info Card */}
-      <div className="rounded-lg bg-white p-6 shadow">
-        <h2 className="mb-4 text-xl font-semibold text-gray-900">Información del Usuario</h2>
+      {progress.isLoading ? (
+        <DashboardSkeleton />
+      ) : progress.isError || !progress.data ? (
+        <ErrorState
+          onRetry={() => {
+            progress.refetch();
+            missions.refetch();
+          }}
+        />
+      ) : (
+        <>
+          <RankHero progress={progress.data} />
+          <StreakCard streak={progress.data.streak} />
+        </>
+      )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <InfoItem label="Nombre Completo" value={user.fullName} />
-          <InfoItem label="Email" value={user.email} />
-          <InfoItem label="Rol" value={getRoleDisplayName(user.role)} />
-          {user.campaignId && (
-            <InfoItem label="Campaña ID" value={user.campaignId} />
-          )}
-        </div>
-      </div>
-
-      {/* Progress Card */}
-      <div className="rounded-lg bg-white p-6 shadow">
-        <h3 className="text-lg font-semibold text-gray-900">Progreso del Proyecto</h3>
-        <div className="mt-4 space-y-2 text-sm">
-          <ProgressItem text="✅ Autenticación implementada" completed />
-          <ProgressItem text="✅ Multi-tenancy configurado" completed />
-          <ProgressItem text="✅ RBAC funcional" completed />
-          <ProgressItem text="✅ Gestión de usuarios" completed />
-          <ProgressItem text="✅ Territorios implementados" completed />
-          <ProgressItem text="🚧 Dashboard con métricas" />
-          <ProgressItem text="🚧 Red jerárquica visual" />
-          <ProgressItem text="🚧 Actividades y gamificación" />
-        </div>
-      </div>
+      {missions.isLoading ? (
+        <Skeleton className="h-56 w-full rounded-xl" />
+      ) : missions.isError || !missions.data ? (
+        !progress.isError && <ErrorState onRetry={() => missions.refetch()} />
+      ) : (
+        <>
+          <MissionList
+            title="Misiones de hoy"
+            missions={missions.data.daily}
+            emptyText="Hoy no hay misiones. ¡Vuelve mañana!"
+          />
+          <MissionList
+            title="Misiones de la semana"
+            missions={missions.data.weekly}
+            emptyText="Esta semana no hay misiones."
+          />
+        </>
+      )}
     </div>
   );
-}
-
-interface StatCardProps {
-  title: string;
-  value: string;
-  icon: React.ComponentType<{ className?: string }>;
-  color: 'blue' | 'green' | 'purple' | 'yellow';
-}
-
-function StatCard({ title, value, icon: Icon, color }: StatCardProps) {
-  const colorClasses = {
-    blue: 'bg-blue-100 text-blue-600',
-    green: 'bg-green-100 text-green-600',
-    purple: 'bg-purple-100 text-purple-600',
-    yellow: 'bg-yellow-100 text-yellow-600',
-  };
-
-  return (
-    <div className="rounded-lg bg-white p-6 shadow">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium text-gray-600">{title}</p>
-          <p className="mt-2 text-3xl font-bold text-gray-900">{value}</p>
-        </div>
-        <div className={`rounded-full p-3 ${colorClasses[color]}`}>
-          <Icon className="h-6 w-6" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-interface InfoItemProps {
-  label: string;
-  value: string;
-}
-
-function InfoItem({ label, value }: InfoItemProps) {
-  return (
-    <div>
-      <p className="text-sm font-medium text-gray-500">{label}</p>
-      <p className="mt-1 text-base text-gray-900">{value}</p>
-    </div>
-  );
-}
-
-interface ProgressItemProps {
-  text: string;
-  completed?: boolean;
-}
-
-function ProgressItem({ text, completed = false }: ProgressItemProps) {
-  return (
-    <p className={completed ? 'text-green-600' : 'text-gray-600'}>{text}</p>
-  );
-}
-
-function getRoleDisplayName(role?: string): string {
-  const roleNames: Record<string, string> = {
-    SUPER_ADMIN: 'Super Admin',
-    CAMPAIGN_ADMIN: 'Admin de Campaña',
-    COMANDO_CENTRAL: 'Comando Central',
-    LIDER_NODO: 'Líder de Nodo',
-    COORDINADOR: 'Coordinador',
-    ACTIVISTA: 'Activista',
-    TESTIGO_ELECTORAL: 'Testigo Electoral',
-    AUDITOR: 'Auditor',
-  };
-
-  return roleNames[role || ''] || role || 'Usuario';
 }

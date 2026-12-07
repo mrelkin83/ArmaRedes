@@ -25,9 +25,13 @@ export class ActivitiesController {
   @ApiResponse({ status: 201, description: 'Actividad creada exitosamente' })
   @ApiResponse({ status: 400, description: 'Datos inválidos' })
   @ApiResponse({ status: 404, description: 'Tipo de actividad no encontrado' })
-  create(@Request() req: any, @Body() createActivityDto: CreateActivityDto) {
-    const userId = req.user?.userId || 'test-user-id'; // TODO: Get from JWT
-    return this.activitiesService.create(userId, createActivityDto);
+  create(
+    @Request() req: any,
+    @Param('campaignId') campaignId: string,
+    @Body() createActivityDto: CreateActivityDto
+  ) {
+    const userId = req.user.userId;
+    return this.activitiesService.create(userId, createActivityDto, campaignId);
   }
 
   @Get('types')
@@ -59,7 +63,7 @@ export class ActivitiesController {
     @Request() req: any,
     @Query('limit', new OptionalIntPipe({ min: 1, max: 200 })) limit?: number
   ) {
-    const approverId = req.user?.userId || 'test-user-id';
+    const approverId = req.user.userId;
     return this.activitiesService.getPendingApprovals(approverId, limit);
   }
 
@@ -81,7 +85,7 @@ export class ActivitiesController {
     @Param('id') id: string,
     @Body() updateActivityDto: UpdateActivityDto
   ) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = req.user.userId;
     return this.activitiesService.update(id, userId, updateActivityDto);
   }
 
@@ -97,7 +101,7 @@ export class ActivitiesController {
     @Param('id') id: string,
     @Body() approveActivityDto: ApproveActivityDto
   ) {
-    const approverId = req.user?.userId || 'test-user-id';
+    const approverId = req.user.userId;
     return this.activitiesService.approveOrReject(id, approverId, campaignId, approveActivityDto);
   }
 
@@ -107,7 +111,7 @@ export class ActivitiesController {
   @ApiResponse({ status: 403, description: 'Sin permisos para eliminar' })
   @ApiResponse({ status: 404, description: 'Actividad no encontrada' })
   remove(@Request() req: any, @Param('id') id: string) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = req.user.userId;
     return this.activitiesService.remove(id, userId);
   }
 }

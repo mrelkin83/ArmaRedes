@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/authStore';
 import { activitiesApi } from '@/lib/api';
@@ -9,6 +10,23 @@ import { toast } from 'sonner';
 import { ActivityList } from '@/components/activities/ActivityList';
 import { ActivityFormModal } from '@/components/activities/ActivityFormModal';
 import { ActivityStatus } from '@/types/activity';
+
+/** Abre el formulario de nueva actividad cuando llega /actividades?nueva=1 */
+function NewActivityTrigger({ onOpen }: { onOpen: () => void }) {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const wantsNew = searchParams.get('nueva') === '1';
+
+  useEffect(() => {
+    if (wantsNew) {
+      onOpen();
+      router.replace('/actividades');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsNew]);
+
+  return null;
+}
 
 export default function ActividadesPage() {
   const { user } = useAuthStore();
@@ -129,6 +147,9 @@ export default function ActividadesPage() {
 
   return (
     <>
+      <Suspense fallback={null}>
+        <NewActivityTrigger onOpen={handleOpenCreate} />
+      </Suspense>
       <ActivityFormModal
         isOpen={isModalOpen}
         onClose={handleCloseModal}

@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsEnum, IsUUID, IsDateString, IsInt, Min } from 'class-validator';
+import { IsOptional, IsString, IsEnum, IsDateString, IsInt, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 
@@ -21,21 +21,21 @@ export class ActivityFiltersDto {
   @ApiPropertyOptional({
     description: 'Filtrar por ID de tipo de actividad',
   })
-  @IsUUID()
+  @IsString()
   @IsOptional()
   activityTypeId?: string;
 
   @ApiPropertyOptional({
     description: 'Filtrar por ID de usuario',
   })
-  @IsUUID()
+  @IsString()
   @IsOptional()
   userId?: string;
 
   @ApiPropertyOptional({
     description: 'Filtrar por ID de territorio',
   })
-  @IsUUID()
+  @IsString()
   @IsOptional()
   territoryId?: string;
 

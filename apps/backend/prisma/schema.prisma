@@ -153,6 +153,12 @@ enum PointsTransactionType {
   REWARD_CLAIM
   REWARD_CLAIMED
   REWARD_REFUND
+  MISSION_BONUS
+}
+
+enum MissionPeriod {
+  DAILY
+  WEEKLY
 }
 
 enum RewardType {
@@ -231,6 +237,8 @@ model User {
   currentStreak   Int       @default(0) // Consecutive days with activity
   longestStreak   Int       @default(0)
   lastActivityAt  DateTime?
+  streakFreezes   Int       @default(1) // Congeladores de racha disponibles (se reponen cada lunes)
+  lastStreakDate  DateTime? @db.Date // Último día (Bogotá) que contó para la racha
 
   status       UserStatus @default(ACTIVE)
   metadata     Json? // custom fields
@@ -249,6 +257,7 @@ model User {
   descendantClosures UserHierarchyClosure[] @relation("Descendant")
   witnesses          ElectoralWitness[]
   permissions        UserPermission[]
+  missions           UserMission[]
 
   // Invitaciones genealógicas
   invitationsSent      Invitation[] @relation("Inviter")
@@ -1090,4 +1099,45 @@ model NotificationPreference {
   updatedAt DateTime @updatedAt
 
   @@map("notification_preferences")
+}
+
+
+// ============================================================================
+// MISSIONS - Misiones diarias y semanales
+// ============================================================================
+
+model Mission {
+  id               String        @id @default(cuid())
+  campaignId       String? // null = misión global
+  code             String        @unique
+  title            String
+  description      String
+  period           MissionPeriod
+  activityTypeCode String? // null = cualquier actividad
+  targetCount      Int
+  rewardPoints     Int
+  active           Boolean       @default(true)
+  createdAt        DateTime      @default(now())
+
+  userMissions UserMission[]
+
+  @@index([period, active])
+  @@index([campaignId])
+  @@map("missions")
+}
+
+model UserMission {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  missionId   String
+  mission     Mission   @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  periodStart DateTime  @db.Date
+  progress    Int       @default(0)
+  completedAt DateTime?
+
+  @@unique([userId, missionId, periodStart])
+  @@index([userId, periodStart])
+  @@index([missionId])
+  @@map("user_missions")
 }

@@ -4,12 +4,12 @@ import { Mail, Phone, Globe } from 'lucide-react';
 
 export function Footer() {
   return (
-    <footer className="bg-white border-t border-gray-200 py-4 px-6 mt-auto">
+    <footer className="bg-background border-t border-border py-4 px-6 mt-auto hidden lg:block">
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-gray-600">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
           <div className="text-center sm:text-left">
-            <p className="font-medium text-gray-900">Soporte Técnico</p>
-            <p className="text-gray-600">Ing. Elkin Liñan</p>
+            <p className="font-medium text-foreground">Soporte Técnico</p>
+            <p className="text-muted-foreground">Ing. Elkin Liñan</p>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-4">
@@ -45,7 +45,7 @@ export function Footer() {
             </a>
           </div>
 
-          <div className="text-center sm:text-right text-xs text-gray-500">
+          <div className="text-center sm:text-right text-xs text-muted-foreground">
             <p>&copy; {new Date().getFullYear()} ArmaRedes</p>
             <p>@MrElkin</p>
           </div>

@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/authStore';
 import { activitiesApi, territoriesApi } from '@/lib/api';
 import { X } from 'lucide-react';
+import { invalidateGamification } from '@/hooks/useGamification';
 import { toast } from 'sonner';
 import { CreateActivityInput, Activity, ActivityType } from '@/types/activity';
 
@@ -65,6 +66,7 @@ export function ActivityFormModal({
       queryClient.invalidateQueries({ queryKey: ['activities'] });
       queryClient.invalidateQueries({ queryKey: ['activities-stats'] });
       queryClient.invalidateQueries({ queryKey: ['gamification'] });
+      invalidateGamification(queryClient);
       toast.success('Actividad creada exitosamente');
       handleClose();
     },

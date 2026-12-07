@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { PointsService } from './points.service';
+import { Rank } from '@prisma/client';
+
+export type UpdateUserRankResult =
+  | { rankChanged: true; previousRank: Rank | null; newRank: Rank; isPromotion: boolean }
+  | { rankChanged: false; currentRank: Rank };
 
 @Injectable()
 export class RanksService {
@@ -48,7 +53,7 @@ export class RanksService {
   /**
    * Actualizar el rango de un usuario basado en sus puntos
    */
-  async updateUserRank(userId: string) {
+  async updateUserRank(userId: string): Promise<UpdateUserRankResult> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -96,7 +101,7 @@ export class RanksService {
       }
 
       return {
-        rankChanged: true,
+        rankChanged: true as const,
         previousRank,
         newRank,
         isPromotion: previousRank ? newRank.order > previousRank.order : true,
@@ -104,7 +109,7 @@ export class RanksService {
     }
 
     return {
-      rankChanged: false,
+      rankChanged: false as const,
       currentRank: newRank,
     };
   }

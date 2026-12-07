@@ -39,7 +39,7 @@ export class RewardsController {
   @ApiOperation({ summary: 'Obtener premios disponibles para el usuario' })
   @ApiResponse({ status: 200, description: 'Lista de premios disponibles' })
   findAvailable(@Param('campaignId') campaignId: string, @Request() req: any) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = req.user.userId;
     return this.rewardsService.findAvailable(campaignId, userId);
   }
 
@@ -47,7 +47,7 @@ export class RewardsController {
   @ApiOperation({ summary: 'Obtener mis canjes de premios' })
   @ApiResponse({ status: 200, description: 'Historial de canjes' })
   getMyClaims(@Param('campaignId') campaignId: string, @Request() req: any) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = req.user.userId;
     return this.rewardsService.getMyClaims(campaignId, userId);
   }
 
@@ -107,7 +107,7 @@ export class RewardsController {
     @Param('id') rewardId: string,
     @Request() req: any
   ) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = req.user.userId;
     return this.rewardsService.claimReward(campaignId, userId, rewardId);
   }
 

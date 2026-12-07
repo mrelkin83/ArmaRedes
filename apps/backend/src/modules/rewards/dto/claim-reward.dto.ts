@@ -1,4 +1,4 @@
-import { IsUUID, IsNotEmpty, IsOptional, IsString, IsObject } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, IsObject } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class ClaimRewardDto {
@@ -6,7 +6,7 @@ export class ClaimRewardDto {
     description: 'ID del premio a reclamar',
     example: 'clxxx-reward-id',
   })
-  @IsUUID()
+  @IsString()
   @IsNotEmpty()
   rewardId: string;
 

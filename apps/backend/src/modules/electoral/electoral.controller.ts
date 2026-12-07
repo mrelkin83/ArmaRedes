@@ -23,7 +23,7 @@ export class ElectoralController {
   @Post('incidents')
   @ApiOperation({ summary: 'Reportar incidente electoral' })
   createIncident(@Request() req: any, @Body() createDto: CreateIncidentDto) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = req.user.userId;
     return this.electoralService.createIncident(userId, createDto);
   }
 
@@ -51,7 +51,7 @@ export class ElectoralController {
   @ApiOperation({ summary: 'Check-in de testigo electoral' })
   @ApiResponse({ status: 200, description: 'Check-in exitoso' })
   witnessCheckIn(@Request() req: any, @Body() checkInDto: WitnessCheckInDto) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = req.user.userId;
     return this.extendedService.witnessCheckIn(userId, checkInDto);
   }
 
@@ -59,14 +59,14 @@ export class ElectoralController {
   @ApiOperation({ summary: 'Check-out de testigo electoral' })
   @ApiResponse({ status: 200, description: 'Check-out exitoso' })
   witnessCheckOut(@Request() req: any, @Body() checkOutDto: WitnessCheckOutDto) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = req.user.userId;
     return this.extendedService.witnessCheckOut(userId, checkOutDto);
   }
 
   @Get('witnesses/status')
   @ApiOperation({ summary: 'Obtener estado de check-in actual' })
   getWitnessStatus(@Request() req: any) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = req.user.userId;
     return this.extendedService.getWitnessCheckInStatus(userId);
   }
 
@@ -74,7 +74,7 @@ export class ElectoralController {
   @ApiOperation({ summary: 'Reportar resultados de votación' })
   @ApiResponse({ status: 201, description: 'Resultados reportados' })
   reportResults(@Request() req: any, @Body() resultsDto: ReportResultsDto) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = req.user.userId;
     return this.extendedService.reportResults(userId, resultsDto);
   }
 

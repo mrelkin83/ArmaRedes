@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
   ForbiddenException,
   BadRequestException,
@@ -15,12 +16,16 @@ import {
 import { ActivityStatus } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationChannel } from '../notifications/dto/create-notification.dto';
+import { ProgressionService } from '../gamification/services/progression.service';
 
 @Injectable()
 export class ActivitiesService {
+  private readonly logger = new Logger(ActivitiesService.name);
+
   constructor(
     private prisma: PrismaService,
-    private notificationsService: NotificationsService
+    private notificationsService: NotificationsService,
+    private progressionService: ProgressionService
   ) {}
 
   /**
@@ -38,7 +43,7 @@ export class ActivitiesService {
   /**
    * Crear una nueva actividad
    */
-  async create(userId: string, createActivityDto: CreateActivityDto) {
+  async create(userId: string, createActivityDto: CreateActivityDto, campaignId?: string) {
     // Verificar que el tipo de actividad existe y está activo
     const activityType = await this.prisma.activityType.findUnique({
       where: { id: createActivityDto.activityTypeId },
@@ -92,6 +97,11 @@ export class ActivitiesService {
     // Si no requiere aprobación, otorgar puntos inmediatamente
     if (!activityType.requiresApproval) {
       await this.awardPoints(activity.id, userId, points, activityType.name);
+      await this.notifyProgression(userId, campaignId, {
+        amount: points,
+        activityId: activity.id,
+        activityTypeCode: activityType.code,
+      });
     }
 
     return activity;
@@ -362,6 +372,11 @@ export class ActivitiesService {
         activity.points,
         activity.activityType.name
       );
+      await this.notifyProgression(activity.userId, campaignId, {
+        amount: activity.points,
+        activityId: activity.id,
+        activityTypeCode: activity.activityType.code,
+      });
 
       // Crear notificación de actividad aprobada
       await this.notificationsService.create(campaignId, {
@@ -521,46 +536,51 @@ export class ActivitiesService {
   }
 
   /**
-   * Otorgar puntos por actividad (método privado)
+   * Otorgar puntos por actividad (método privado).
+   * El incremento es atómico y el balance de la transacción es el valor resultante.
    */
   private async awardPoints(activityId: string, userId: string, points: number, reason: string) {
-    // Obtener balance actual del usuario
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { points: true, totalActivities: true },
-    });
+    const newBalance = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id: userId },
+        data: {
+          points: { increment: points },
+          totalActivities: { increment: 1 },
+          lastActivityAt: new Date(),
+        },
+        select: { points: true },
+      });
 
-    const newBalance = (user?.points || 0) + points;
-    const newTotalActivities = (user?.totalActivities || 0) + 1;
-
-    // Crear transacción de puntos y actualizar usuario en una transacción
-    await this.prisma.$transaction([
-      // Crear registro de transacción
-      this.prisma.pointsTransaction.create({
+      await tx.pointsTransaction.create({
         data: {
           userId,
           activityId,
           amount: points,
-          balance: newBalance,
+          balance: updated.points,
           type: 'ACTIVITY_APPROVED',
           description: `Actividad completada: ${reason}`,
         },
-      }),
-      // Actualizar puntos y estadísticas del usuario
-      this.prisma.user.update({
-        where: { id: userId },
-        data: {
-          points: newBalance,
-          totalActivities: newTotalActivities,
-          lastActivityAt: new Date(),
-        },
-      }),
-    ]);
+      });
 
-    // TODO: Verificar si el usuario subió de rango
-    // TODO: Verificar si ganó nuevas insignias
-    // Estas funcionalidades las implementaremos en GamificationService
+      return updated.points;
+    });
 
     return { points, newBalance };
+  }
+
+  /**
+   * Dispara la progresión (racha, misiones, rango, insignias).
+   * Un fallo aquí nunca debe romper el registro de la actividad.
+   */
+  private async notifyProgression(
+    userId: string,
+    campaignId: string | undefined,
+    info: { amount: number; activityId: string; activityTypeCode: string }
+  ): Promise<void> {
+    try {
+      await this.progressionService.onPointsAwarded(userId, campaignId, info);
+    } catch (error: any) {
+      this.logger.error(`Error en la progresión del usuario ${userId}: ${error?.message}`);
+    }
   }
 }

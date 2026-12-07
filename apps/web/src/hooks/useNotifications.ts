@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { io, Socket } from 'socket.io-client';
+import { useEffect, useRef, useState } from 'react';
+import type { Socket } from 'socket.io-client';
 import { useAuthStore } from '@/store/authStore';
 import { Notification } from '@/types/notification';
+import { acquireNotificationsSocket, releaseNotificationsSocket } from '@/lib/socket';
 
 interface UseNotificationsOptions {
   campaignId: string;
@@ -15,105 +16,63 @@ interface UseNotificationsOptions {
 }
 
 export function useNotifications(options: UseNotificationsOptions) {
-  const { campaignId, onNewNotification, onUnreadCountUpdate, onNotificationRead, onAllNotificationsRead, onNotificationDeleted } = options;
-
   const [isConnected, setIsConnected] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const socketRef = useRef<Socket | null>(null);
-  const { user } = useAuthStore();
+  const { user, accessToken } = useAuthStore();
 
-  // Get token from auth store
-  const getToken = useCallback(() => {
-    if (typeof window === 'undefined') return null;
-    return localStorage.getItem('accessToken');
-  }, []);
+  // Los callbacks se guardan en un ref para no reconectar en cada render
+  const handlersRef = useRef(options);
+  handlersRef.current = options;
 
-  // Connect to WebSocket
   useEffect(() => {
-    // Only connect if we have a user and token
-    const token = getToken();
-    if (!user || !token) {
-      return;
-    }
+    if (!user || !accessToken) return;
 
-    // Create socket connection
-    const socket = io('http://localhost:3000/notifications', {
-      auth: {
-        token,
-      },
-      reconnection: true,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      reconnectionAttempts: 5,
-    });
-
+    const socket = acquireNotificationsSocket();
+    if (!socket) return;
     socketRef.current = socket;
 
-    // Connection event handlers
-    socket.on('connect', () => {
-      console.log('[WebSocket] Connected to notifications');
+    setIsConnected(socket.connected);
+
+    const onConnect = () => {
       setIsConnected(true);
       setConnectionError(null);
-    });
-
-    socket.on('connected', (data) => {
-      console.log('[WebSocket] Connection confirmed:', data);
-    });
-
-    socket.on('disconnect', (reason) => {
-      console.log('[WebSocket] Disconnected:', reason);
-      setIsConnected(false);
-    });
-
-    socket.on('connect_error', (error) => {
-      console.error('[WebSocket] Connection error:', error);
+    };
+    const onDisconnect = () => setIsConnected(false);
+    const onConnectError = (error: Error) => {
       setConnectionError(error.message);
       setIsConnected(false);
-    });
-
-    // Notification event handlers
-    socket.on('new-notification', (notification: Notification) => {
-      console.log('[WebSocket] New notification:', notification);
-      if (onNewNotification) {
-        onNewNotification(notification);
-      }
-    });
-
-    socket.on('unread-count-update', (data: { count: number }) => {
-      console.log('[WebSocket] Unread count update:', data.count);
-      if (onUnreadCountUpdate) {
-        onUnreadCountUpdate(data.count);
-      }
-    });
-
-    socket.on('notification-read', (data: { notificationId: string }) => {
-      console.log('[WebSocket] Notification read:', data.notificationId);
-      if (onNotificationRead) {
-        onNotificationRead(data.notificationId);
-      }
-    });
-
-    socket.on('all-notifications-read', () => {
-      console.log('[WebSocket] All notifications read');
-      if (onAllNotificationsRead) {
-        onAllNotificationsRead();
-      }
-    });
-
-    socket.on('notification-deleted', (data: { notificationId: string }) => {
-      console.log('[WebSocket] Notification deleted:', data.notificationId);
-      if (onNotificationDeleted) {
-        onNotificationDeleted(data.notificationId);
-      }
-    });
-
-    // Cleanup on unmount
-    return () => {
-      console.log('[WebSocket] Disconnecting...');
-      socket.disconnect();
-      socketRef.current = null;
     };
-  }, [user, campaignId, getToken, onNewNotification, onUnreadCountUpdate, onNotificationRead, onAllNotificationsRead, onNotificationDeleted]);
+    const onNew = (n: Notification) => handlersRef.current.onNewNotification?.(n);
+    const onUnread = (d: { count: number }) => handlersRef.current.onUnreadCountUpdate?.(d.count);
+    const onRead = (d: { notificationId: string }) =>
+      handlersRef.current.onNotificationRead?.(d.notificationId);
+    const onAllRead = () => handlersRef.current.onAllNotificationsRead?.();
+    const onDeleted = (d: { notificationId: string }) =>
+      handlersRef.current.onNotificationDeleted?.(d.notificationId);
+
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('connect_error', onConnectError);
+    socket.on('new-notification', onNew);
+    socket.on('unread-count-update', onUnread);
+    socket.on('notification-read', onRead);
+    socket.on('all-notifications-read', onAllRead);
+    socket.on('notification-deleted', onDeleted);
+
+    return () => {
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('connect_error', onConnectError);
+      socket.off('new-notification', onNew);
+      socket.off('unread-count-update', onUnread);
+      socket.off('notification-read', onRead);
+      socket.off('all-notifications-read', onAllRead);
+      socket.off('notification-deleted', onDeleted);
+      socketRef.current = null;
+      releaseNotificationsSocket();
+    };
+  }, [user, accessToken]);
 
   return {
     isConnected,

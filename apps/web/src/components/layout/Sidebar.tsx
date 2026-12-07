@@ -16,16 +16,17 @@ import {
   LogOut,
   Map,
   Bell,
+  Gift,
 } from 'lucide-react';
 
-interface NavItem {
+export interface NavItem {
   name: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   roles?: string[]; // If specified, only these roles can see this item
 }
 
-const navigationItems: NavItem[] = [
+export const navigationItems: NavItem[] = [
   {
     name: 'Dashboard',
     href: '/dashboard',
@@ -57,6 +58,11 @@ const navigationItems: NavItem[] = [
     name: 'Gamificación',
     href: '/gamificacion',
     icon: Trophy,
+  },
+  {
+    name: 'Premios',
+    href: '/premios',
+    icon: Gift,
   },
   {
     name: 'Notificaciones',

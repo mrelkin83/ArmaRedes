@@ -300,6 +300,17 @@ export const activitiesApi = {
 
 // Gamification API
 export const gamificationApi = {
+  // Progress & missions (engagement)
+  getProgress: async (campaignId: string) => {
+    const { data } = await api.get(`/campaigns/${campaignId}/gamification/progress`);
+    return data;
+  },
+
+  getMissions: async (campaignId: string) => {
+    const { data } = await api.get(`/campaigns/${campaignId}/gamification/missions`);
+    return data;
+  },
+
   // Profile
   getProfile: async (campaignId: string) => {
     const { data } = await api.get(`/campaigns/${campaignId}/gamification/profile`);

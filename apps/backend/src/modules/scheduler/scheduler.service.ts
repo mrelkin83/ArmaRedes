@@ -177,6 +177,29 @@ export class SchedulerService {
   }
 
   /**
+   * Reponer los congeladores de racha de todos los usuarios
+   * Runs every Monday at 00:05 (hora de Bogotá)
+   */
+  @Cron('5 0 * * 1', {
+    name: 'reset-streak-freezes',
+    timeZone: 'America/Bogota',
+  })
+  async resetStreakFreezes() {
+    this.logger.log('Starting streak freezes reset...');
+
+    try {
+      // Los usuarios viven en un único schema: se actualizan todos de una vez
+      const result = await this.prisma.user.updateMany({
+        data: { streakFreezes: 1 },
+      });
+
+      this.logger.log(`Streak freezes reset completed (${result.count} users)`);
+    } catch (error: any) {
+      this.logger.error(`Streak freezes reset cron failed: ${error?.message || 'Unknown error'}`);
+    }
+  }
+
+  /**
    * Clean old notifications
    * Runs every day at 2:00 AM
    */

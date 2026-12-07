@@ -5,7 +5,7 @@
  * CAMPAIGN_ID=<campaign-id> ts-node -r tsconfig-paths/register src/database/seed/seed-gamification.ts
  */
 
-import { PrismaClient, ActivityCategory } from '@prisma/client';
+import { PrismaClient, ActivityCategory, MissionPeriod } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
@@ -413,6 +413,111 @@ const BADGES = [
   },
 ];
 
+// Misiones (globales: campaignId null). Priorizan actividades de campo.
+const MISSIONS = [
+  // Diarias
+  {
+    code: 'DAILY_CONTACTS_3',
+    title: 'Registra 3 contactos',
+    description: 'Registra 3 contactos nuevos hoy',
+    period: MissionPeriod.DAILY,
+    activityTypeCode: 'CONTACT_REGISTERED',
+    targetCount: 3,
+    rewardPoints: 10,
+  },
+  {
+    code: 'DAILY_DOOR_KNOCK_5',
+    title: 'Puerta a puerta',
+    description: 'Visita 5 hogares hoy',
+    period: MissionPeriod.DAILY,
+    activityTypeCode: 'DOOR_KNOCK',
+    targetCount: 5,
+    rewardPoints: 20,
+  },
+  {
+    code: 'DAILY_CALLS_5',
+    title: 'Llamadas del día',
+    description: 'Realiza 5 llamadas a simpatizantes hoy',
+    period: MissionPeriod.DAILY,
+    activityTypeCode: 'PHONE_CALL',
+    targetCount: 5,
+    rewardPoints: 15,
+  },
+  {
+    code: 'DAILY_WHATSAPP_5',
+    title: 'Mensajes de WhatsApp',
+    description: 'Envía 5 mensajes de WhatsApp hoy',
+    period: MissionPeriod.DAILY,
+    activityTypeCode: 'WHATSAPP_MESSAGE',
+    targetCount: 5,
+    rewardPoints: 10,
+  },
+  {
+    code: 'DAILY_SOCIAL_SHARE_2',
+    title: 'Comparte en redes',
+    description: 'Comparte 2 publicaciones de la campaña hoy',
+    period: MissionPeriod.DAILY,
+    activityTypeCode: 'SOCIAL_SHARE',
+    targetCount: 2,
+    rewardPoints: 10,
+  },
+  {
+    code: 'DAILY_MATERIAL_1',
+    title: 'Reparte material',
+    description: 'Registra una distribución de material informativo hoy',
+    period: MissionPeriod.DAILY,
+    activityTypeCode: 'MATERIAL_DISTRIBUTED',
+    targetCount: 1,
+    rewardPoints: 15,
+  },
+  {
+    code: 'DAILY_VOTE_INTENTION_2',
+    title: 'Intención de voto',
+    description: 'Registra 2 intenciones de voto hoy',
+    period: MissionPeriod.DAILY,
+    activityTypeCode: 'VOTE_INTENTION',
+    targetCount: 2,
+    rewardPoints: 15,
+  },
+  {
+    code: 'DAILY_ANY_ACTIVITY_2',
+    title: 'Mantén el ritmo',
+    description: 'Registra 2 actividades de cualquier tipo hoy',
+    period: MissionPeriod.DAILY,
+    activityTypeCode: null,
+    targetCount: 2,
+    rewardPoints: 10,
+  },
+  // Semanales
+  {
+    code: 'WEEKLY_DOOR_KNOCK_25',
+    title: 'Semana de territorio',
+    description: 'Visita 25 hogares esta semana',
+    period: MissionPeriod.WEEKLY,
+    activityTypeCode: 'DOOR_KNOCK',
+    targetCount: 25,
+    rewardPoints: 75,
+  },
+  {
+    code: 'WEEKLY_EVENT_ATTENDANCE_2',
+    title: 'Presencia en eventos',
+    description: 'Asiste a 2 eventos esta semana',
+    period: MissionPeriod.WEEKLY,
+    activityTypeCode: 'EVENT_ATTENDANCE',
+    targetCount: 2,
+    rewardPoints: 50,
+  },
+  {
+    code: 'WEEKLY_ANY_ACTIVITY_10',
+    title: 'Constancia semanal',
+    description: 'Registra 10 actividades esta semana',
+    period: MissionPeriod.WEEKLY,
+    activityTypeCode: null,
+    targetCount: 10,
+    rewardPoints: 60,
+  },
+];
+
 async function seedGamification() {
   const campaignId = process.env.CAMPAIGN_ID;
 
@@ -502,6 +607,28 @@ async function seedGamification() {
 
     console.log(`\n✅ ${badgesCreated}/${BADGES.length} insignias creadas\n`);
 
+    // Seed Missions
+    console.log('🎯 Creando misiones...');
+    let missionsCreated = 0;
+
+    for (const mission of MISSIONS) {
+      try {
+        await prisma.mission.upsert({
+          where: { code: mission.code },
+          update: mission,
+          create: mission,
+        });
+        missionsCreated++;
+        console.log(`  ✓ [${mission.period}] ${mission.title}`);
+      } catch (error: any) {
+        console.log(`  ✗ Error creando ${mission.title}:`, error.message);
+      }
+    }
+
+    console.log(`
+✅ ${missionsCreated}/${MISSIONS.length} misiones creadas
+`);
+
     // Resumen
     console.log('═══════════════════════════════════════');
     console.log('🎉 SEED DE GAMIFICACIÓN COMPLETADO');
@@ -509,6 +636,7 @@ async function seedGamification() {
     console.log(`📝 Tipos de actividades: ${activityTypesCreated}`);
     console.log(`🏅 Rangos: ${ranksCreated}`);
     console.log(`🏆 Insignias: ${badgesCreated}`);
+    console.log(`🎯 Misiones: ${missionsCreated}`);
     console.log('═══════════════════════════════════════\n');
   } catch (error: any) {
     console.error('\n❌ Error durante el seed:', error);

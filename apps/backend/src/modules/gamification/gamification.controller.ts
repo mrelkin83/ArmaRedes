@@ -1,21 +1,64 @@
-import { Controller, Get, Param, Query, Request } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Query,
+  Request,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { PointsService } from './services/points.service';
 import { RanksService } from './services/ranks.service';
 import { BadgesService } from './services/badges.service';
 import { OptionalIntPipe } from '@/common/pipes/optional-int.pipe';
-// import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { MissionsService, MissionsResponse } from './services/missions.service';
+import { ProgressionService } from './services/progression.service';
+import { ProgressResponseDto } from './dto/progress-response.dto';
+import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
+import { RolesGuard } from '@/common/guards/roles.guard';
+import { TenantGuard } from '@/common/guards/tenant.guard';
 
 @ApiTags('Gamification')
 @ApiBearerAuth()
-// @UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, TenantGuard)
 @Controller('campaigns/:campaignId/gamification')
 export class GamificationController {
   constructor(
     private pointsService: PointsService,
     private ranksService: RanksService,
-    private badgesService: BadgesService
+    private badgesService: BadgesService,
+    private missionsService: MissionsService,
+    private progressionService: ProgressionService
   ) {}
+
+  /** Obtiene el id del usuario autenticado o lanza 401. */
+  private getUserId(req: any): string {
+    const userId = req.user?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('Usuario no autenticado');
+    }
+    return userId;
+  }
+
+  // ============ PROGRESS & MISSIONS ============
+
+  @Get('progress')
+  @ApiOperation({ summary: 'Resumen de progreso: puntos, rango, siguiente rango y racha' })
+  @ApiResponse({ status: 200, description: 'Progreso del usuario' })
+  async getProgress(@Request() req: any): Promise<ProgressResponseDto> {
+    return this.progressionService.getProgress(this.getUserId(req));
+  }
+
+  @Get('missions')
+  @ApiOperation({ summary: 'Misiones diarias y semanales del usuario con su progreso' })
+  @ApiResponse({ status: 200, description: 'Misiones del periodo actual' })
+  async getMissions(
+    @Request() req: any,
+    @Param('campaignId') campaignId: string
+  ): Promise<MissionsResponse> {
+    return this.missionsService.getUserMissions(this.getUserId(req), campaignId);
+  }
 
   // ============ PROFILE ============
 
@@ -23,7 +66,7 @@ export class GamificationController {
   @ApiOperation({ summary: 'Obtener perfil de gamificación del usuario actual' })
   @ApiResponse({ status: 200, description: 'Perfil de gamificación' })
   async getProfile(@Request() req: any) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = this.getUserId(req);
 
     const [pointsStats, rankProgress, userBadges, badgeProgress] = await Promise.all([
       this.pointsService.getUserPointsStats(userId),
@@ -50,7 +93,7 @@ export class GamificationController {
     @Query('limit', new OptionalIntPipe({ min: 1, max: 200 })) limit?: number,
     @Query('offset', new OptionalIntPipe({ min: 0 })) offset?: number
   ) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = this.getUserId(req);
     return this.pointsService.getTransactionHistory(userId, limit, offset);
   }
 
@@ -68,7 +111,7 @@ export class GamificationController {
   @ApiOperation({ summary: 'Obtener posición del usuario en el leaderboard' })
   @ApiResponse({ status: 200, description: 'Posición del usuario' })
   async getUserRanking(@Request() req: any, @Query('territoryId') territoryId?: string) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = this.getUserId(req);
     return this.pointsService.getUserRanking(userId, territoryId);
   }
 
@@ -118,7 +161,7 @@ export class GamificationController {
   @ApiOperation({ summary: 'Obtener insignias del usuario actual' })
   @ApiResponse({ status: 200, description: 'Insignias del usuario' })
   async getMyBadges(@Request() req: any) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = this.getUserId(req);
     return this.badgesService.getUserBadges(userId);
   }
 
@@ -126,7 +169,7 @@ export class GamificationController {
   @ApiOperation({ summary: 'Obtener progreso hacia insignias' })
   @ApiResponse({ status: 200, description: 'Progreso de insignias' })
   async getBadgeProgress(@Request() req: any) {
-    const userId = req.user?.userId || 'test-user-id';
+    const userId = this.getUserId(req);
     return this.badgesService.getBadgeProgress(userId);
   }
 }

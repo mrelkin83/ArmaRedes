@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsUUID, IsInt, Min, IsObject } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsInt, Min, IsObject } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateActivityDto {
@@ -6,7 +6,7 @@ export class CreateActivityDto {
     description: 'ID del tipo de actividad',
     example: 'clxxx-activity-type-id',
   })
-  @IsUUID()
+  @IsString()
   @IsNotEmpty()
   activityTypeId: string;
 
@@ -14,7 +14,7 @@ export class CreateActivityDto {
     description: 'ID del territorio donde se realizó la actividad',
     example: 'clxxx-territory-id',
   })
-  @IsUUID()
+  @IsString()
   @IsOptional()
   territoryId?: string;
 
