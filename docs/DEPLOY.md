@@ -41,6 +41,22 @@ openssl rand -hex 24      # POSTGRES_PASSWORD y REDIS_PASSWORD (sin caracteres e
 Las variables `NEXT_PUBLIC_*` se incrustan al **compilar** la imagen web: si las
 cambia, vuelva a ejecutar `deploy.sh`.
 
+### Observabilidad y endurecimiento (opcional)
+
+- **Validación al arrancar**: el backend aborta con un mensaje que lista todas las
+  variables faltantes o inválidas (secretos < 32 caracteres, `CORS_ORIGIN` con `*`
+  o sin https, Redis sin password, etc.). Nunca imprime los valores de los secretos.
+- **Salud**: `GET /api/v1/health` (Postgres + Redis; 200 `ok` o 503 `degraded`) y
+  `GET /api/v1/health/live` (liveness). `deploy.sh` espera un 200 y muestra el JSON.
+- **Sentry**: `SENTRY_DSN` (backend) y `NEXT_PUBLIC_SENTRY_DSN` (web, se incrusta al
+  compilar). Vacíos = desactivado. `SENTRY_TRACES_SAMPLE_RATE` (0-1, por defecto 0)
+  y `APP_VERSION` (por defecto el commit desplegado) son opcionales. No se envían
+  cabeceras de autenticación, cookies ni cuerpos de petición.
+- **Swagger**: apagado en producción. Solo se monta con `SWAGGER_ENABLED=true`,
+  `SWAGGER_USER` y `SWAGGER_PASSWORD` (>= 12 caracteres), protegido con Basic Auth.
+  nginx además responde 404 a `/api/docs`: quite ese bloque solo si lo necesita
+  (mejor acceda por túnel SSH al puerto interno).
+
 ## 4. Primer despliegue
 
 ```bash
@@ -115,4 +131,5 @@ Restauración: comando al final de `scripts/backup-db.sh`.
 - [ ] Subida de foto de evidencia (hasta 10 MB) funciona.
 - [ ] Superadmin creado con clave propia; seed de demo NO ejecutado.
 - [ ] Cron de backups activo y una restauración probada.
+- [ ] `https://DOMAIN/api/v1/health` devuelve 200 con `database` y `redis` en `up`.
 - [ ] `https://DOMAIN/api/docs` devuelve 404 (Swagger oculto en producción).

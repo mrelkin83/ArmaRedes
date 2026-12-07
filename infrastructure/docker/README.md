@@ -25,13 +25,13 @@ This directory contains Docker configurations for the ArmaRedes platform.
 
 ```bash
 # From project root
-pnpm docker:up
+npm run docker:up
 
 # View logs
-pnpm docker:logs
+npm run docker:logs
 
 # Stop services
-pnpm docker:down
+npm run docker:down
 ```
 
 ### Staging
@@ -83,13 +83,13 @@ docker-compose -f infrastructure/docker/docker-compose.staging.yml down
 
 ```bash
 # Generate Prisma client
-pnpm prisma:generate
+npm run prisma:generate
 
 # Run migrations
-pnpm prisma:migrate
+npm run prisma:migrate
 
 # Open Prisma Studio
-pnpm prisma:studio
+npm run prisma:studio
 ```
 
 ## Health Checks

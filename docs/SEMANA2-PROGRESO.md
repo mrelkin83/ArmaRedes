@@ -127,7 +127,7 @@ GET    /v1/campaigns/:campaignId/territories/import/stats
 #### Script NPM agregado:
 ```bash
 # Ejecutar seed de territorios
-CAMPAIGN_ID=<campaign-id> pnpm seed:territories
+CAMPAIGN_ID=<campaign-id> npm run seed:territories
 ```
 
 **O usar el endpoint API:**
@@ -543,13 +543,13 @@ Respuesta:
 
 ### Instalar Dependencias
 ```bash
-pnpm install
+npm install
 ```
 
 ### Ejecutar Backend
 ```bash
 cd apps/backend
-pnpm dev
+npm run dev
 ```
 
 ### Importar Territorios (opción 1: API)
@@ -564,7 +564,7 @@ POST /v1/campaigns/{campaignId}/territories/import/colombia
 ### Importar Territorios (opción 2: Script)
 ```bash
 # Setear ID de campaña
-CAMPAIGN_ID=your-campaign-id pnpm seed:territories
+CAMPAIGN_ID=your-campaign-id npm run seed:territories
 ```
 
 ### Verificar Importación
@@ -620,7 +620,7 @@ GET /v1/campaigns/{campaignId}/territories/import/stats
 ### GitHub Actions CI
 - ✅ Workflow completo con lint, test, build y type-check
 - ✅ Matrix strategy con Node.js 20.x
-- ✅ Cache de pnpm para builds más rápidos
+- ✅ Cache de npm para builds más rápidos
 - ✅ Upload de artifacts (backend y frontend builds)
 - ✅ Jobs paralelos para optimizar tiempo de CI
 

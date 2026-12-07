@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
+import { captureServerError } from '../observability/sentry';
 
 /**
  * Filtro global de excepciones.
@@ -36,6 +37,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (isServerError) {
       this.logger.error(logLine, exception instanceof Error ? exception.stack : undefined);
+      // Solo 5xx / errores no controlados (nunca 4xx) llegan a Sentry.
+      captureServerError(exception, (request as Request & { user?: any }).user);
     } else {
       this.logger.warn(logLine);
     }

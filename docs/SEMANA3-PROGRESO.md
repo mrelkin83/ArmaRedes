@@ -14,7 +14,7 @@
 
 **Script NPM**:
 ```bash
-CAMPAIGN_ID=<campaign-id> pnpm seed:gamification
+CAMPAIGN_ID=<campaign-id> npm run seed:gamification
 ```
 
 **Datos Creados**:
@@ -333,20 +333,20 @@ apps/web/src/lib/api.ts  (agregados activitiesApi y gamificationApi)
 
 ```bash
 # Generar Prisma Client primero
-pnpm prisma:generate
+npm run prisma:generate
 
 # Ejecutar migraciones
-pnpm prisma:migrate
+npm run prisma:migrate
 
 # Seed de gamificación
-CAMPAIGN_ID=your-campaign-id pnpm seed:gamification
+CAMPAIGN_ID=your-campaign-id npm run seed:gamification
 ```
 
 ### 2. Iniciar Backend
 
 ```bash
 cd apps/backend
-pnpm dev
+npm run dev
 ```
 
 ### 3. Probar Endpoints

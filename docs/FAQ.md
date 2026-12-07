@@ -27,7 +27,7 @@ Esta guía responde las preguntas más comunes sobre ArmaRedes y soluciona los p
 ### Problemas Comunes
 13. [Error: "Puerto ya está en uso"](#13-error-puerto-ya-está-en-uso)
 14. [Error: "No se puede conectar a la base de datos"](#14-error-no-se-puede-conectar-a-la-base-de-datos)
-15. [Error: "pnpm no se reconoce como comando"](#15-error-pnpm-no-se-reconoce-como-comando)
+15. [Error: "npm no se reconoce como comando"](#15-error-npm-no-se-reconoce-como-comando)
 16. [La página no carga o se queda en blanco](#16-la-página-no-carga-o-se-queda-en-blanco)
 17. [Los cambios en el código no se reflejan](#17-los-cambios-en-el-código-no-se-reflejan)
 18. [Error: "Module not found"](#18-error-module-not-found)
@@ -64,7 +64,7 @@ Esta guía responde las preguntas más comunes sobre ArmaRedes y soluciona los p
 
 **Software necesario:**
 - Node.js v20 (el instalador lo instala automáticamente)
-- pnpm (el instalador lo instala automáticamente)
+- npm (incluido con Node.js)
 - Docker (opcional pero recomendado)
 
 ---
@@ -134,7 +134,7 @@ bash quick-start.sh
 
 **Opción 2 - Comando manual:**
 ```bash
-pnpm dev
+npm run dev
 ```
 
 **Opción 3 - Comandos separados:**
@@ -170,7 +170,7 @@ npm run dev
 
 ### 7. ¿Cómo detengo el servidor?
 
-**Si lo iniciaste con `pnpm dev` o `quick-start`:**
+**Si lo iniciaste con `npm run dev` o `quick-start`:**
 1. Ve a la terminal donde está corriendo
 2. Presiona `Ctrl + C`
 3. Espera a que se detenga (5-10 segundos)
@@ -377,25 +377,23 @@ docker-compose logs postgres
 
 ---
 
-### 15. Error: "pnpm no se reconoce como comando"
+### 15. Error: "npm no se reconoce como comando"
 
 **Síntomas:**
 ```
-'pnpm' is not recognized as an internal or external command
+'npm' is not recognized as an internal or external command
 ```
 
 **Solución:**
 
-**Paso 1:** Instalar pnpm:
-```bash
-npm install -g pnpm
-```
+**Paso 1:** Instalar Node.js 20 o superior desde https://nodejs.org (incluye npm).
 
 **Paso 2:** Cerrar y reabrir la terminal
 
 **Paso 3:** Verificar:
 ```bash
-pnpm -v
+node -v
+npm -v
 ```
 
 **Si aún no funciona:** Reinicia tu computadora.
@@ -414,7 +412,7 @@ pnpm -v
    ```
 
 2. **¿Hay errores en la terminal?**
-   - Lee los mensajes de error en la terminal donde ejecutaste `pnpm dev`
+   - Lee los mensajes de error en la terminal donde ejecutaste `npm run dev`
 
 3. **¿Está corriendo en el puerto correcto?**
    - Busca en la terminal: `ready on http://localhost:3000`
@@ -439,7 +437,7 @@ pnpm -v
 ```bash
 # Detener (Ctrl + C)
 # Iniciar de nuevo
-pnpm dev
+npm run dev
 ```
 
 **Solución 2 - Limpiar el cache:**
@@ -461,7 +459,7 @@ npm run build
 **Solución 3 - Reinstalar dependencias:**
 ```bash
 rm -rf node_modules
-pnpm install
+npm install
 ```
 
 ---
@@ -476,7 +474,7 @@ Module not found: Can't resolve '...'
 
 **Solución 1 - Instalar dependencias:**
 ```bash
-pnpm install
+npm install
 ```
 
 **Solución 2 - Verificar el archivo existe:**
@@ -485,8 +483,8 @@ pnpm install
 
 **Solución 3 - Limpiar y reinstalar:**
 ```bash
-rm -rf node_modules pnpm-lock.yaml
-pnpm install
+rm -rf node_modules
+npm install
 ```
 
 ---
@@ -654,7 +652,7 @@ Crea `apps/web/src/app/(dashboard)/encuestas/page.tsx`
 
 **Paso 5 - Prueba:**
 ```bash
-pnpm dev
+npm run dev
 ```
 
 ---
@@ -843,7 +841,7 @@ git pull origin main
 
 **Paso 3 - Actualizar dependencias:**
 ```bash
-pnpm install
+npm install
 ```
 
 **Paso 4 - Ejecutar migraciones:**
@@ -861,7 +859,7 @@ cd ../../apps/web && npm run build
 
 **Paso 6 - Reiniciar:**
 ```bash
-pnpm dev  # Desarrollo
+npm run dev  # Desarrollo
 # O reinicia servicios en producción
 ```
 

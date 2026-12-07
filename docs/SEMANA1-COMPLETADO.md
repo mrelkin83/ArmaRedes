@@ -11,7 +11,7 @@ La **Semana 1** del desarrollo de ArmaRedes ha sido completada exitosamente. El 
 ### ✅ **Backend (NestJS)**
 
 #### 1. Arquitectura Base
-- [x] Monorepo configurado con pnpm workspaces
+- [x] Monorepo configurado con npm workspaces
 - [x] NestJS con estructura modular
 - [x] TypeScript configurado
 - [x] ESLint y Prettier
@@ -134,7 +134,7 @@ La **Semana 1** del desarrollo de ArmaRedes ha sido completada exitosamente. El 
 
 ### Requisitos
 - Node.js >= 20.0.0
-- pnpm >= 8.0.0
+- npm >= 10
 - Docker & Docker Compose
 
 ### 1. Instalación
@@ -144,7 +144,7 @@ La **Semana 1** del desarrollo de ArmaRedes ha sido completada exitosamente. El 
 cd ArmaRedes
 
 # Instalar dependencias
-pnpm install
+npm install
 
 # Copiar variables de entorno
 cp .env.example .env
@@ -167,21 +167,21 @@ NEXT_PUBLIC_API_URL="http://localhost:3000/api"
 
 ```bash
 # Levantar PostgreSQL y Redis
-pnpm docker:up
+npm run docker:up
 
 # Ver logs
-pnpm docker:logs
+npm run docker:logs
 
 # Detener servicios
-pnpm docker:down
+npm run docker:down
 ```
 
 ### 4. Ejecutar migraciones de Prisma
 
 ```bash
 cd apps/backend
-pnpm prisma:generate
-pnpm prisma:migrate
+npm run prisma:generate
+npm run prisma:migrate
 ```
 
 ### 5. Iniciar en desarrollo
@@ -190,11 +190,11 @@ pnpm prisma:migrate
 # Desde la raíz del proyecto
 
 # Opción 1: Backend y Frontend simultáneamente
-pnpm dev
+npm run dev
 
 # Opción 2: Ejecutar individualmente
-pnpm dev:backend  # Backend en http://localhost:3000
-pnpm dev:web      # Frontend en http://localhost:3001
+npm run dev:backend  # Backend en http://localhost:3000
+npm run dev:web      # Frontend en http://localhost:3001
 ```
 
 ### 6. Acceder a la aplicación
@@ -202,7 +202,7 @@ pnpm dev:web      # Frontend en http://localhost:3001
 - **Frontend**: http://localhost:3001
 - **Backend API**: http://localhost:3000/api
 - **Swagger Docs**: http://localhost:3000/api/docs
-- **Prisma Studio**: `pnpm prisma:studio`
+- **Prisma Studio**: `npm run prisma:studio`
 
 ---
 
@@ -213,7 +213,7 @@ pnpm dev:web      # Frontend en http://localhost:3001
 ```bash
 # Ejecutar seed (crear este archivo si no existe)
 cd apps/backend
-pnpm prisma:seed
+npm run prisma:seed
 ```
 
 O crear manualmente vía Prisma Studio.
@@ -312,7 +312,7 @@ arma-redes/
 │           └── nginx.conf
 │
 ├── package.json
-├── pnpm-workspace.yaml
+├── package.json (workspaces npm)
 ├── .env.example
 └── README.md
 ```

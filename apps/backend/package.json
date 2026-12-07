@@ -38,6 +38,7 @@
     "@nestjs/websockets": "^10.4.20",
     "@prisma/client": "^5.7.1",
     "@sendgrid/mail": "^8.1.6",
+    "@sentry/node": "^11.24.0",
     "@types/multer": "^2.0.0",
     "axios": "^1.6.2",
     "bcrypt": "^5.1.1",

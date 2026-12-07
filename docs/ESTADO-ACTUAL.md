@@ -9,7 +9,7 @@
 ### ✅ Completado (100%)
 
 #### **Semana 1: Fundamentos + Autenticación**
-- ✅ Setup monorepo con pnpm workspaces
+- ✅ Setup monorepo con npm workspaces
 - ✅ Configuración de NestJS backend
 - ✅ Configuración de Next.js 14 frontend
 - ✅ Prisma Schema multi-tenant

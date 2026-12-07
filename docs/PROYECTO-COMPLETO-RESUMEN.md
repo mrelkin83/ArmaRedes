@@ -514,7 +514,7 @@ POST /electoral/results
 ### Prerrequisitos
 ```bash
 - Node.js >= 20.0.0
-- pnpm >= 8.0.0
+- npm >= 10
 - Docker & Docker Compose
 - PostgreSQL 16
 - Redis 7
@@ -528,7 +528,7 @@ git clone <repo-url>
 cd arma-redes
 
 # 2. Instalar dependencias
-pnpm install
+npm install
 
 # 3. Configurar variables de entorno
 cp .env.example .env
@@ -542,7 +542,7 @@ cd apps/backend
 npx prisma migrate deploy
 
 # 6. Iniciar desarrollo
-pnpm dev
+npm run dev
 ```
 
 ### Acceso

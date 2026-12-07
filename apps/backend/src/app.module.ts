@@ -24,12 +24,14 @@ import { SchedulerModule } from './modules/scheduler/scheduler.module';
 import { InvitationsModule } from './modules/invitations/invitations.module';
 import { GenealogyModule } from './modules/genealogy/genealogy.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
+import { HealthModule } from './modules/health/health.module';
 import { PrismaModule } from './database/prisma/prisma.module';
 import { RedisModule } from './database/redis/redis.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { databaseConfig } from './config/database.config';
 import { jwtConfig } from './config/jwt.config';
+import { validateEnv } from './config/env.validation';
 import { redisConfig } from './config/redis.config';
 
 @Module({
@@ -39,6 +41,7 @@ import { redisConfig } from './config/redis.config';
       isGlobal: true,
       load: [databaseConfig, jwtConfig, redisConfig],
       envFilePath: ['.env.local', '.env'],
+      validate: validateEnv,
     }),
 
     // Rate limiting
@@ -89,6 +92,7 @@ import { redisConfig } from './config/redis.config';
     InvitationsModule,
     GenealogyModule,
     PermissionsModule,
+    HealthModule,
 
     // Will add more modules:
     // IntegrationsModule,

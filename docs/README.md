@@ -61,7 +61,7 @@ arma-redes/
 ### Prerrequisitos
 
 - Node.js >= 20.0.0
-- pnpm >= 8.0.0
+- npm >= 10
 - Docker & Docker Compose
 - PostgreSQL 16
 - Redis 7
@@ -78,37 +78,39 @@ cd arma-redes
 2. **Instalar dependencias**
 
 ```bash
-pnpm install
+npm install                      # raíz (concurrently)
+npm install --prefix apps/backend
+npm install --prefix apps/web
 ```
 
 3. **Configurar variables de entorno**
 
 ```bash
-cp .env.example .env
-# Editar .env con tus valores
+cp apps/backend/.env.example apps/backend/.env   # y editar
+cp apps/web/.env.example apps/web/.env.local     # y editar
 ```
 
 4. **Levantar servicios con Docker**
 
 ```bash
-pnpm docker:up
+npm run docker:up
 ```
 
 5. **Ejecutar migraciones de Prisma**
 
 ```bash
-pnpm prisma:migrate
+npm run prisma:migrate
 ```
 
 6. **Iniciar en modo desarrollo**
 
 ```bash
 # Backend y Frontend simultáneamente
-pnpm dev
+npm run dev
 
 # O individualmente:
-pnpm dev:backend
-pnpm dev:web
+npm run dev:backend
+npm run dev:web
 ```
 
 ### Acceso
@@ -116,7 +118,13 @@ pnpm dev:web
 - **Frontend**: http://localhost:3000
 - **Backend API**: http://localhost:3001/api
 - **Swagger UI**: http://localhost:3001/api/docs
-- **Prisma Studio**: `pnpm prisma:studio`
+- **Prisma Studio**: `npm run prisma:studio`
+
+### Producción
+
+El despliegue en VPS (Docker Compose + nginx + HTTPS) está documentado en
+[`DEPLOY.md`](./DEPLOY.md) y se ejecuta con `scripts/deploy.sh`. Los scripts
+antiguos de instalación están en `scripts/legacy/` y no deben usarse.
 
 ### 🔑 Credenciales de Prueba (Seed Data)
 

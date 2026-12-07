@@ -21,6 +21,14 @@ x-backend-env: &backend-env
   REDIS_PORT: "6379"
   REDIS_PASSWORD: ${REDIS_PASSWORD}
   UPLOADS_DIR: /app/uploads
+  # Observabilidad (opcional). Versión mostrada en /api/v1/health y en Sentry.
+  APP_VERSION: ${APP_VERSION:-}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0}
+  # Swagger en producción: apagado salvo SWAGGER_ENABLED=true + credenciales.
+  SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+  SWAGGER_USER: ${SWAGGER_USER:-}
+  SWAGGER_PASSWORD: ${SWAGGER_PASSWORD:-}
 
 services:
   postgres:
@@ -88,7 +96,17 @@ services:
       redis:
         condition: service_healthy
     networks: [internal]
-    # El healthcheck (TCP al puerto) está definido en el Dockerfile.
+    # Salud real (Postgres + Redis): GET /api/v1/health. Mismo comando que el Dockerfile.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:'+(process.env.PORT||3001)+'/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
 
   web:
     build:
@@ -101,6 +119,8 @@ services:
         NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-ArmaRedes}
         NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN: ${NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN:-}
         NEXT_IMAGE_DOMAINS: ${NEXT_IMAGE_DOMAINS:-localhost}
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+        NEXT_PUBLIC_APP_VERSION: ${APP_VERSION:-}
     image: armaredes-web:latest
     restart: unless-stopped
     environment:

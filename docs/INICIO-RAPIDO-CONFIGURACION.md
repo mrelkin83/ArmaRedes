@@ -9,7 +9,7 @@ Esta guía te ayudará a configurar y ejecutar ArmaRedes en tu máquina local en
 Antes de empezar, asegúrate de tener instalado:
 
 - ✅ **Node.js** >= 20.0.0 - [Descargar](https://nodejs.org/)
-- ✅ **npm** o **pnpm** - Incluido con Node.js
+- ✅ **npm** - Incluido con Node.js
 - ✅ **Docker Desktop** - [Descargar](https://www.docker.com/products/docker-desktop/)
 - ✅ **Git** - [Descargar](https://git-scm.com/)
 
@@ -40,9 +40,6 @@ cd armaredes
 ```bash
 # Instalar dependencias
 npm install
-
-# O si usas pnpm
-pnpm install
 ```
 
 ### Paso 3: Configurar Variables de Entorno

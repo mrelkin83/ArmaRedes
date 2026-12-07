@@ -15,16 +15,16 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       password: this.configService.get<string>('redis.password'),
       db: this.configService.get<number>('redis.db'),
       keyPrefix: this.configService.get<string>('redis.keyPrefix'),
+      // Reintenta siempre, con espera creciente hasta 5 s. Antes se rendía tras
+      // 3 intentos y un reinicio de Redis dejaba el backend sin Redis (health en
+      // 503) hasta reiniciarlo a mano.
       retryStrategy: (times: number) => {
-        // Stop retrying after 3 attempts
-        if (times > 3) {
+        if (times === 4 || times % 60 === 0) {
           this.logger.warn(
-            '⚠️ Redis connection failed after 3 attempts. Running without Redis cache.'
+            `⚠️ Redis sigue sin conexión (intento ${times}); se seguirá reintentando.`
           );
-          return null;
         }
-        const delay = Math.min(times * 50, 2000);
-        return delay;
+        return Math.min(times * 200, 5000);
       },
       lazyConnect: true,
     };
@@ -41,11 +41,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     });
 
     this.client.on('error', (_error) => {
-      this.isConnected = false;
-      // Only log once to avoid spam
-      if (!this.isConnected) {
-        this.logger.warn('⚠️ Redis unavailable - running without cache');
+      // Loguear solo en la transición conectado → caído para no inundar el log
+      if (this.isConnected) {
+        this.logger.warn('⚠️ Redis no disponible - reintentando conexión');
       }
+      this.isConnected = false;
     });
 
     this.client.on('close', () => {
@@ -62,9 +62,13 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleDestroy() {
-    if (this.client && this.isConnected) {
-      await this.client.quit();
+    if (!this.client) return;
+    if (this.isConnected) {
+      await this.client.quit().catch(() => this.client.disconnect());
       this.logger.log('Redis disconnected');
+    } else {
+      // Corta el bucle de reintentos para que el proceso pueda terminar
+      this.client.disconnect();
     }
   }
 

@@ -20,7 +20,7 @@ interface DaneMunicipio {
  *
  * Usage:
  * 1. Set CAMPAIGN_ID environment variable
- * 2. Run: pnpm ts-node src/database/seed/seed-territories.ts
+ * 2. Run: npx ts-node src/database/seed/seed-territories.ts
  *
  * Or use the API endpoint: POST /v1/campaigns/:campaignId/territories/import/colombia
  */
@@ -30,7 +30,7 @@ async function seedTerritories() {
   if (!campaignId) {
     console.error('Error: CAMPAIGN_ID environment variable is required');
     console.log(
-      'Usage: CAMPAIGN_ID=<campaign-id> pnpm ts-node src/database/seed/seed-territories.ts'
+      'Usage: CAMPAIGN_ID=<campaign-id> npx ts-node src/database/seed/seed-territories.ts'
     );
     process.exit(1);
   }

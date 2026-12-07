@@ -60,9 +60,9 @@ USER nestjs
 EXPOSE 3001
 VOLUME ["/app/uploads"]
 
-# No existe un endpoint /health: se comprueba que el puerto acepte conexiones TCP.
+# Salud real (Postgres + Redis) vía GET /api/v1/health; node 20 trae fetch nativo.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-  CMD node -e "const s=require('net').connect(process.env.PORT||3001,'127.0.0.1');s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));setTimeout(()=>process.exit(1),4000)"
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3001)+'/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["node", "dist/main"]

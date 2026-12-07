@@ -69,7 +69,13 @@ if [ "$DO_PULL" -eq 1 ]; then
   log "git pull --ff-only"
   git pull --ff-only
 fi
-log "Versión desplegada: $(git rev-parse --short HEAD 2>/dev/null || echo desconocida)"
+# Versión visible en /api/v1/health y en Sentry (si no se fija a mano en el entorno).
+if [ -z "${APP_VERSION:-}" ]; then
+  APP_VERSION="$(env_get APP_VERSION)"
+  [ -n "$APP_VERSION" ] || APP_VERSION="$(git rev-parse --short HEAD 2>/dev/null || true)"
+fi
+export APP_VERSION
+log "Versión desplegada: ${APP_VERSION:-desconocida}"
 
 # ---------- 3. Build ----------
 if [ "$DO_BUILD" -eq 1 ]; then
@@ -108,7 +114,24 @@ wait_healthy() {
 log "Esperando healthchecks"
 for s in backend web nginx; do wait_healthy "$s"; done
 
-# ---------- 7. Estado ----------
+# ---------- 7. Salud real de la aplicación ----------
+# Espera a que /api/v1/health (Postgres + Redis) responda 200 a través de nginx.
+log "Comprobando /api/v1/health"
+health_json=""
+for _ in $(seq 1 20); do
+  if health_json="$("${COMPOSE[@]}" exec -T backend node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3001)+'/api/v1/health').then(async r=>{console.log(await r.text());process.exit(r.ok?0:1)}).catch(()=>process.exit(1))" 2>/dev/null)"; then
+    break
+  fi
+  health_json=""
+  sleep 3
+done
+if [ -z "$health_json" ]; then
+  "${COMPOSE[@]}" logs --tail=50 backend || true
+  die "/api/v1/health no respondió ok (Postgres o Redis no están listos)."
+fi
+echo "$health_json"
+
+# ---------- 8. Estado ----------
 log "Estado final"
 "${COMPOSE[@]}" ps
 echo
