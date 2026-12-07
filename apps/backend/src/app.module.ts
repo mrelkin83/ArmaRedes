@@ -9,6 +9,7 @@ import { UsersModule } from './modules/users/users.module';
 import { TerritoriesModule } from './modules/territories/territories.module';
 import { ActivitiesModule } from './modules/activities/activities.module';
 import { GamificationModule } from './modules/gamification/gamification.module';
+import { IncentivesModule } from './modules/incentives/incentives.module';
 import { SocialModule } from './modules/social/social.module';
 import { RewardsModule } from './modules/rewards/rewards.module';
 import { AuditModule } from './modules/audit/audit.module';
@@ -73,6 +74,7 @@ import { redisConfig } from './config/redis.config';
     TerritoriesModule,
     ActivitiesModule,
     GamificationModule,
+    IncentivesModule,
     SocialModule,
     RewardsModule,
     AuditModule,

@@ -18,13 +18,35 @@ import {
   Bell,
   Gift,
   MessagesSquare,
+  Wallet,
+  UserPlus,
+  ClipboardCheck,
 } from 'lucide-react';
+import { useIncentivesStatus } from '@/hooks/useIncentives';
 
 export interface NavItem {
   name: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   roles?: string[]; // If specified, only these roles can see this item
+  /** Solo visible si el módulo de incentivos está habilitado (o el rol administra incentivos). */
+  requiresIncentives?: boolean;
+}
+
+const INCENTIVE_ADMIN_ROLES = ['CAMPAIGN_ADMIN', 'COMANDO_CENTRAL', 'AUDITOR', 'SUPER_ADMIN'];
+
+/** Filtra los ítems de navegación según rol y estado del módulo de incentivos. */
+export function filterNavItems(
+  items: NavItem[],
+  role: string | undefined,
+  incentivesEnabled: boolean,
+): NavItem[] {
+  return items.filter((item) => {
+    if (item.roles && (!role || !item.roles.includes(role))) return false;
+    if (item.requiresIncentives && !incentivesEnabled && !INCENTIVE_ADMIN_ROLES.includes(role ?? ''))
+      return false;
+    return true;
+  });
 }
 
 export const navigationItems: NavItem[] = [
@@ -76,6 +98,23 @@ export const navigationItems: NavItem[] = [
     icon: Gift,
   },
   {
+    name: 'Invitar',
+    href: '/invitar',
+    icon: UserPlus,
+  },
+  {
+    name: 'Incentivos',
+    href: '/incentivos',
+    icon: Wallet,
+    requiresIncentives: true,
+  },
+  {
+    name: 'Incentivos admin',
+    href: '/incentivos/admin',
+    icon: ClipboardCheck,
+    roles: ['CAMPAIGN_ADMIN', 'COMANDO_CENTRAL', 'AUDITOR'],
+  },
+  {
     name: 'Notificaciones',
     href: '/notificaciones',
     icon: Bell,
@@ -104,13 +143,8 @@ export function Sidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuthStore();
 
-  const canSeeItem = (item: NavItem): boolean => {
-    if (!item.roles) return true;
-    if (!user?.role) return false;
-    return item.roles.includes(user.role);
-  };
-
-  const visibleItems = navigationItems.filter(canSeeItem);
+  const { data: incentives } = useIncentivesStatus();
+  const visibleItems = filterNavItems(navigationItems, user?.role, !!incentives?.enabled);
 
   return (
     <div className="flex h-screen w-64 flex-col bg-gray-900 text-white">

@@ -4,6 +4,7 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma/prisma.service';
 import {
@@ -18,6 +19,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationChannel } from '../notifications/dto/create-notification.dto';
 import { ProgressionService } from '../gamification/services/progression.service';
 import { ActivityAccessService, ActivityActor } from './activity-access.service';
+import { WorkPointsService } from '../incentives/work-points.service';
 
 @Injectable()
 export class ActivitiesService {
@@ -27,7 +29,8 @@ export class ActivitiesService {
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
     private progressionService: ProgressionService,
-    private access: ActivityAccessService
+    private access: ActivityAccessService,
+    @Optional() private workPointsService?: WorkPointsService
   ) {}
 
   /**
@@ -192,6 +195,10 @@ export class ActivitiesService {
             },
           },
           _count: { select: { evidences: true } },
+          // Para advertir al aprobador si no habrá puntos de trabajo (incentivos)
+          evidences: {
+            select: { id: true, duplicateOfId: true, latitude: true, longitude: true },
+          },
         },
       }),
       this.prisma.activity.count({ where }),
@@ -399,6 +406,13 @@ export class ActivitiesService {
         activityId: activity.id,
         activityTypeCode: activity.activityType.code,
       });
+
+      // Puntos de trabajo (incentivos): libro separado; un fallo nunca rompe la aprobación
+      try {
+        await this.workPointsService?.onActivityApproved(activity.id, campaignId);
+      } catch (error: any) {
+        this.logger.error(`No se pudieron otorgar puntos de trabajo: ${error?.message}`);
+      }
 
       // Crear notificación de actividad aprobada
       await this.notificationsService.create(campaignId, {

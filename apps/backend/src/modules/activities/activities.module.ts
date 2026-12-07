@@ -7,9 +7,10 @@ import { EvidenceStorageService } from './evidence-storage.service';
 import { PrismaModule } from '../../database/prisma/prisma.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { GamificationModule } from '../gamification/gamification.module';
+import { IncentivesModule } from '../incentives/incentives.module';
 
 @Module({
-  imports: [PrismaModule, NotificationsModule, GamificationModule],
+  imports: [PrismaModule, NotificationsModule, GamificationModule, IncentivesModule],
   controllers: [ActivitiesController],
   providers: [
     ActivitiesService,

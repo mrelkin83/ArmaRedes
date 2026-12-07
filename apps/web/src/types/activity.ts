@@ -18,6 +18,12 @@ export interface Activity {
   rejectionReason?: string;
   approverId?: string;
   _count?: { evidences: number };
+  evidences?: {
+    id: string;
+    duplicateOfId?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+  }[];
   completedAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -50,6 +56,9 @@ export interface ActivityType {
   requiresEvidence: boolean;
   category?: string;
   isActive: boolean;
+  /** Incentivos: la actividad aprobada genera puntos de trabajo */
+  isPaidWork?: boolean;
+  workPoints?: number;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -8,7 +8,8 @@ import { Home, MessagesSquare, Plus, Trophy, MoreHorizontal, Settings, LogOut } 
 import { useAuthStore } from '@/store/authStore';
 import { cn } from '@/lib/utils';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
-import { navigationItems } from './Sidebar';
+import { navigationItems, filterNavItems } from './Sidebar';
+import { useIncentivesStatus } from '@/hooks/useIncentives';
 
 const MAIN_HREFS = ['/dashboard', '/comunidad', '/ligas'];
 
@@ -22,10 +23,9 @@ export function BottomNav() {
   const { user, logout } = useAuthStore();
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const moreItems = navigationItems.filter(
-    (item) =>
-      !MAIN_HREFS.includes(item.href) &&
-      (!item.roles || (user?.role ? item.roles.includes(user.role) : false)),
+  const { data: incentives } = useIncentivesStatus();
+  const moreItems = filterNavItems(navigationItems, user?.role, !!incentives?.enabled).filter(
+    (item) => !MAIN_HREFS.includes(item.href),
   );
   const moreActive =
     moreItems.some((i) => isActivePath(pathname, i.href)) ||

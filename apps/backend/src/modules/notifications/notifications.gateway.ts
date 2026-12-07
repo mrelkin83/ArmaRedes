@@ -14,7 +14,10 @@ import { JwtService } from '@nestjs/jwt';
   cors: {
     // Se evalúa en cada conexión (no al cargar el módulo) para leer CORS_ORIGIN
     // ya cargado; lista separada por comas, igual que el CORS HTTP de main.ts.
-    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void
+    ) => {
       const allowed = (process.env.CORS_ORIGIN || 'http://localhost:3000,http://localhost:3001')
         .split(',')
         .map((o) => o.trim())

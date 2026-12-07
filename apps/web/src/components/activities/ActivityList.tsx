@@ -86,6 +86,19 @@ function ActivityCard({
   const evidenceCount = activity._count?.evidences ?? 0;
   const hasEvidenceUI = evidenceCount > 0 || !!activity.activityType?.requiresEvidence;
 
+  // Incentivos: solo cuentan evidencias no duplicadas y con ubicación
+  const paidWork = !!activity.activityType?.isPaidWork;
+  const validEvidences = (activity.evidences ?? []).filter((e) => !e.duplicateOfId);
+  const hasValidEvidence = validEvidences.length > 0;
+  const hasLocation =
+    (activity.latitude != null && activity.longitude != null) ||
+    validEvidences.some((e) => e.latitude != null && e.longitude != null);
+  const workWarnings: string[] = [];
+  if (paidWork && isPending) {
+    if (!hasValidEvidence) workWarnings.push('no tiene evidencia válida (sin foto o foto repetida)');
+    if (!hasLocation) workWarnings.push('no tiene ubicación');
+  }
+
   return (
     <div className="rounded-lg bg-white p-6 shadow transition-shadow hover:shadow-md">
       <div className="flex items-start justify-between">
@@ -112,6 +125,11 @@ function ActivityCard({
               <p className="text-sm text-gray-600">
                 {activity.activityType?.name || 'Actividad'}
               </p>
+              {paidWork && (
+                <span className="mt-1 inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+                  Trabajo pagable · +{activity.activityType?.workPoints ?? 0} pts de trabajo
+                </span>
+              )}
             </div>
           </div>
 
@@ -157,6 +175,13 @@ function ActivityCard({
               {activity.points} pts
             </div>
           </div>
+
+          {workWarnings.length > 0 && (
+            <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              Esta actividad {workWarnings.join(' y ')}: no otorgará puntos de trabajo
+              aunque la apruebes.
+            </div>
+          )}
 
           {hasEvidenceUI && user?.campaignId && (
             <>

@@ -251,20 +251,23 @@ model User {
   updatedAt    DateTime   @updatedAt
   lastActiveAt DateTime?
 
-  territories        UserTerritory[]
-  activities         Activity[]
-  approvedActivities Activity[]             @relation("ActivityApprover")
-  pointsTransactions PointsTransaction[]
-  badges             UserBadge[]
-  rewardClaims       RewardClaim[]
-  gamification       Gamification?
-  ancestorClosures   UserHierarchyClosure[] @relation("Ancestor")
-  descendantClosures UserHierarchyClosure[] @relation("Descendant")
-  witnesses          ElectoralWitness[]
-  permissions        UserPermission[]
-  missions           UserMission[]
-  feedItems          FeedItem[]
-  feedReactions      FeedReaction[]
+  territories          UserTerritory[]
+  activities           Activity[]
+  workLedger           WorkPointsLedger[]
+  agreementAcceptances ServiceAgreementAcceptance[]
+  incentiveRedemptions IncentiveRedemption[]        @relation("RedemptionBeneficiary")
+  approvedActivities   Activity[]                   @relation("ActivityApprover")
+  pointsTransactions   PointsTransaction[]
+  badges               UserBadge[]
+  rewardClaims         RewardClaim[]
+  gamification         Gamification?
+  ancestorClosures     UserHierarchyClosure[]       @relation("Ancestor")
+  descendantClosures   UserHierarchyClosure[]       @relation("Descendant")
+  witnesses            ElectoralWitness[]
+  permissions          UserPermission[]
+  missions             UserMission[]
+  feedItems            FeedItem[]
+  feedReactions        FeedReaction[]
 
   // Invitaciones genealógicas
   invitationsSent     Invitation[] @relation("Inviter")
@@ -475,6 +478,9 @@ model ActivityType {
   requiresEvidence Boolean          @default(false)
   requiresApproval Boolean          @default(true)
   isActive         Boolean          @default(true)
+  // Incentivos: solo estos tipos generan puntos de trabajo (nunca RECRUIT_/VOTE)
+  isPaidWork       Boolean          @default(false)
+  workPoints       Int              @default(0)
   icon             String? // Icon name or emoji
   color            String? // Hex color
   config           Json? // Custom fields config
@@ -1240,4 +1246,148 @@ model FeedReaction {
   @@unique([feedItemId, userId, type])
   @@index([userId])
   @@map("feed_reactions")
+}
+
+// ============================================================
+// INCENTIVOS: pago por trabajo verificado (libro contable separado de los
+// puntos de juego). Nunca por apoyo político, votos ni reclutamiento.
+// ============================================================
+
+enum WorkLedgerReason {
+  VERIFIED_ACTIVITY
+  REDEMPTION_HOLD
+  REDEMPTION_REFUND
+  ADJUSTMENT
+}
+
+enum IncentiveCategory {
+  OPERATIONAL_SUPPORT
+  PERFORMANCE_BONUS
+}
+
+enum RedemptionStatus {
+  PENDING
+  APPROVED
+  DELIVERED
+  REJECTED
+  CANCELLED
+}
+
+model IncentiveSettings {
+  id                     String    @id @default(cuid())
+  campaignId             String    @unique
+  enabled                Boolean   @default(false)
+  legalReviewConfirmedAt DateTime?
+  legalReviewConfirmedBy String?
+  monthlyCapCOP          Int       @default(300000)
+  blackoutStart          DateTime?
+  blackoutEnd            DateTime?
+  updatedAt              DateTime  @updatedAt
+
+  @@map("incentive_settings")
+}
+
+model ServiceAgreementTemplate {
+  id          String   @id @default(cuid())
+  campaignId  String
+  version     Int
+  title       String
+  body        String   @db.Text
+  active      Boolean  @default(true)
+  createdById String
+  createdAt   DateTime @default(now())
+
+  acceptances ServiceAgreementAcceptance[]
+
+  @@unique([campaignId, version])
+  @@index([campaignId, active])
+  @@map("service_agreement_templates")
+}
+
+model ServiceAgreementAcceptance {
+  id             String                   @id @default(cuid())
+  campaignId     String
+  userId         String
+  user           User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  templateId     String
+  template       ServiceAgreementTemplate @relation(fields: [templateId], references: [id])
+  version        Int
+  fullName       String
+  documentType   String
+  documentNumber String
+  bodySha256     String
+  acceptedAt     DateTime                 @default(now())
+  ip             String?
+  userAgent      String?
+  revokedAt      DateTime?
+  revokedReason  String?
+
+  redemptions IncentiveRedemption[]
+
+  @@index([userId, campaignId, acceptedAt])
+  @@map("service_agreement_acceptances")
+}
+
+model WorkPointsLedger {
+  id           String           @id @default(cuid())
+  campaignId   String
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount       Int
+  balanceAfter Int
+  reason       WorkLedgerReason
+  activityId   String?          @unique
+  redemptionId String?
+  createdById  String?
+  note         String?
+  createdAt    DateTime         @default(now())
+
+  @@index([userId, createdAt])
+  @@map("work_points_ledger")
+}
+
+model IncentiveItem {
+  id             String            @id @default(cuid())
+  campaignId     String
+  name           String
+  description    String?
+  category       IncentiveCategory
+  unitValueCOP   Int
+  workPointsCost Int
+  stock          Int? // null = ilimitado
+  active         Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  redemptions IncentiveRedemption[]
+
+  @@index([campaignId, active])
+  @@map("incentive_items")
+}
+
+model IncentiveRedemption {
+  id                    String                     @id @default(cuid())
+  campaignId            String
+  userId                String
+  user                  User                       @relation("RedemptionBeneficiary", fields: [userId], references: [id], onDelete: Cascade)
+  itemId                String
+  item                  IncentiveItem              @relation(fields: [itemId], references: [id])
+  itemName              String
+  category              IncentiveCategory
+  unitValueCOP          Int
+  workPointsSpent       Int
+  status                RedemptionStatus           @default(PENDING)
+  agreementAcceptanceId String
+  agreementAcceptance   ServiceAgreementAcceptance @relation(fields: [agreementAcceptanceId], references: [id])
+  requestedAt           DateTime                   @default(now())
+  reviewedById          String?
+  reviewedAt            DateTime?
+  reviewNote            String?
+  deliveredById         String?
+  deliveredAt           DateTime?
+  deliveryNote          String?
+
+  @@index([campaignId, status])
+  @@index([userId, requestedAt])
+  @@map("incentive_redemptions")
 }
