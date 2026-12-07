@@ -6,6 +6,8 @@ import { Megaphone, Pin, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { FeedItem, REACTION_TYPES, ReactionType, timeAgo } from '@/hooks/useSocial';
+import { useAuthStore } from '@/store/authStore';
+import { ShareAchievementButton, ShareKind } from '@/components/share/ShareAchievementButton';
 import { Avatar } from './Avatar';
 
 const REACTION_EMOJI: Record<ReactionType, string> = {
@@ -81,8 +83,51 @@ function describe(item: FeedItem): { emoji: string; text: React.ReactNode } {
         ),
       };
     }
+    case 'NEW_MEMBER':
+      return {
+        emoji: '🎉',
+        text: <>Nuevo integrante en la red: {strong(str(p.memberName, name))}</>,
+      };
     default:
       return { emoji: '📣', text: str(p.text) };
+  }
+}
+
+interface SharePlan {
+  kind: ShareKind;
+  title: string;
+  subtitle?: string;
+  message: string;
+}
+
+/** Datos para compartir como tarjeta; null si el tipo no es un logro compartible. */
+function sharePlan(item: FeedItem): SharePlan | null {
+  const p = item.payload;
+  switch (item.type) {
+    case 'RANK_UP': {
+      const title = str(p.rankName, 'un nuevo rango');
+      return { kind: 'rank', title, message: `¡Subí a ${title} en ArmaRedes! 🏅` };
+    }
+    case 'BADGE_EARNED': {
+      const title = str(p.badgeName, 'nueva');
+      return { kind: 'badge', title, message: `¡Gané la insignia "${title}" en ArmaRedes! 🏆` };
+    }
+    case 'STREAK_MILESTONE': {
+      const days = Number(p.days) || 0;
+      return { kind: 'streak', title: `${days} días`, message: `¡Llevo ${days} días de racha en ArmaRedes! 🔥` };
+    }
+    case 'LEAGUE_PODIUM': {
+      const position = Number(p.position) || 1;
+      const tier = str(p.tier);
+      return {
+        kind: 'league',
+        title: tier,
+        subtitle: `Puesto #${position}`,
+        message: `¡Quedé #${position} en la liga ${tier} de ArmaRedes! ${MEDALS[position - 1] ?? '🏅'}`,
+      };
+    }
+    default:
+      return null;
   }
 }
 
@@ -115,6 +160,8 @@ interface FeedCardProps {
 function FeedCardBase({ item, canDelete, onReact, onDelete }: FeedCardProps) {
   const isAnnouncement = item.type === 'ANNOUNCEMENT';
   const { emoji, text } = describe(item);
+  const myId = useAuthStore((s) => s.user?.id);
+  const plan = item.actor.id === myId ? sharePlan(item) : null;
 
   return (
     <Card
@@ -169,7 +216,7 @@ function FeedCardBase({ item, canDelete, onReact, onDelete }: FeedCardProps) {
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2 pl-[3.25rem]">
+      <div className="mt-3 flex flex-wrap items-center gap-2 pl-[3.25rem]">
         {REACTION_TYPES.map((type) => {
           const active = item.myReactions.includes(type);
           return (
@@ -191,6 +238,17 @@ function FeedCardBase({ item, canDelete, onReact, onDelete }: FeedCardProps) {
             </button>
           );
         })}
+        {plan && (
+          <ShareAchievementButton
+            size="sm"
+            className="ml-auto h-8 rounded-full px-3 text-xs"
+            kind={plan.kind}
+            title={plan.title}
+            subtitle={plan.subtitle}
+            color={item.actor.rankColor ?? undefined}
+            message={plan.message}
+          />
+        )}
       </div>
     </Card>
   );

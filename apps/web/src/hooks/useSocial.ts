@@ -18,6 +18,7 @@ export type FeedItemType =
   | 'MISSION_COMPLETED'
   | 'STREAK_MILESTONE'
   | 'LEAGUE_PODIUM'
+  | 'NEW_MEMBER'
   | 'ANNOUNCEMENT';
 
 export type ReactionCounts = Record<ReactionType, number>;

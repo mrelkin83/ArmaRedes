@@ -241,6 +241,10 @@ model User {
   streakFreezes   Int       @default(1) // Congeladores de racha disponibles (se reponen cada lunes)
   lastStreakDate  DateTime? @db.Date // Último día (Bogotá) que contó para la racha
 
+  // Enlace de invitación personal reutilizable (/i/{referralCode})
+  referralCode       String? @unique
+  referralCampaignId String?
+
   status       UserStatus @default(ACTIVE)
   metadata     Json? // custom fields
   createdAt    DateTime   @default(now())
@@ -1196,6 +1200,7 @@ enum FeedItemType {
   MISSION_COMPLETED
   STREAK_MILESTONE
   LEAGUE_PODIUM
+  NEW_MEMBER
   ANNOUNCEMENT
 }
 

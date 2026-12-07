@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { ShareAchievementButton } from '@/components/share/ShareAchievementButton';
 import { TIER_MEDAL, formatRemaining, useLeague, useTeams } from '@/hooks/useSocial';
 
 const PODIUM_PRIZE = [30, 20, 10];
@@ -64,6 +65,8 @@ function MyLeague() {
   if (isLoading) return <ListSkeleton />;
   if (isError || !data) return <ErrorCard onRetry={() => refetch()} />;
 
+  const podiumMe = data.members.find((m) => m.isMe && m.position <= data.podiumSize);
+
   return (
     <div className="space-y-4">
       <Card
@@ -89,6 +92,22 @@ function MyLeague() {
           </span>
         </div>
       </Card>
+
+      {podiumMe && (
+        <Card className="flex flex-col items-center gap-3 p-4 text-center">
+          <p className="text-sm font-medium">
+            {PODIUM_MEDAL[podiumMe.position - 1]} ¡Estás en el podio de {data.tier.name}! Cuéntaselo a tu gente.
+          </p>
+          <ShareAchievementButton
+            variant="default"
+            kind="league"
+            title={data.tier.name}
+            subtitle={`Puesto #${podiumMe.position}`}
+            color={data.tier.color}
+            message={`¡Voy #${podiumMe.position} en la liga ${data.tier.name} de ArmaRedes! ${PODIUM_MEDAL[podiumMe.position - 1]}`}
+          />
+        </Card>
+      )}
 
       {data.members.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">

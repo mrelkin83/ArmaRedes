@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { AlertCircle, Plus, RefreshCw } from 'lucide-react';
+import { AlertCircle, Plus, RefreshCw, UserPlus } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useMissions, useProgress } from '@/hooks/useGamification';
 import { RankHero } from '@/components/engagement/RankHero';
@@ -104,6 +104,19 @@ export default function DashboardPage() {
           />
         </>
       )}
+      <Link href="/invitar" className="block">
+        <Card className="flex items-center gap-4 p-4 transition-colors hover:bg-accent">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <UserPlus className="h-6 w-6" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">Invita a tu gente</p>
+            <p className="text-sm text-muted-foreground">
+              Comparte tu enlace o QR y haz crecer tu red.
+            </p>
+          </div>
+        </Card>
+      </Link>
     </div>
   );
 }

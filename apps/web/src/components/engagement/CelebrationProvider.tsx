@@ -4,11 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Award, Medal, Share2, Target } from 'lucide-react';
+import { Award, Medal, Target } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { acquireNotificationsSocket, releaseNotificationsSocket } from '@/lib/socket';
 import { invalidateGamification } from '@/hooks/useGamification';
 import { Button } from '@/components/ui/button';
+import { ShareAchievementButton } from '@/components/share/ShareAchievementButton';
 
 interface RankPayload {
   rank: { id: string; name: string; color: string; minPoints: number };
@@ -81,6 +82,12 @@ export function CelebrationProvider() {
       refresh();
     };
 
+    const onReferral = (d: { name: string }) => {
+      toast.success(`🎉 Nuevo integrante en tu red: ${d.name}`);
+      queryClient.invalidateQueries({ queryKey: ['referral-stats'] });
+    };
+
+    socket.on('referral:joined', onReferral);
     socket.on('gamification:points', onPoints);
     socket.on('gamification:rank-up', onRankUp);
     socket.on('gamification:badge', onBadge);
@@ -88,6 +95,7 @@ export function CelebrationProvider() {
     socket.on('gamification:streak', onStreak);
 
     return () => {
+      socket.off('referral:joined', onReferral);
       socket.off('gamification:points', onPoints);
       socket.off('gamification:rank-up', onRankUp);
       socket.off('gamification:badge', onBadge);
@@ -113,24 +121,6 @@ export function CelebrationProvider() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [current, dismiss]);
-
-  const share = async () => {
-    if (!current) return;
-    const text =
-      current.kind === 'rank'
-        ? `Subí a ${current.name} en ArmaRedes`
-        : `Gané la insignia "${current.name}" en ArmaRedes`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ text, url: window.location.origin });
-      } else if (navigator.clipboard) {
-        await navigator.clipboard.writeText(text);
-        toast.success('Texto copiado');
-      }
-    } catch {
-      // El usuario canceló el menú de compartir
-    }
-  };
 
   const accent = current?.kind === 'rank' ? current.color || '#2563eb' : '#f59e0b';
 
@@ -180,10 +170,23 @@ export function CelebrationProvider() {
             <Button size="lg" onClick={dismiss} autoFocus>
               ¡Vamos!
             </Button>
-            <Button size="lg" variant="outline" onClick={share}>
-              <Share2 className="h-4 w-4" />
-              Compartir
-            </Button>
+            {current.kind === 'rank' ? (
+              <ShareAchievementButton
+                size="lg"
+                kind="rank"
+                title={current.name}
+                color={current.color}
+                message={`¡Subí a ${current.name} en ArmaRedes! 🏅`}
+              />
+            ) : (
+              <ShareAchievementButton
+                size="lg"
+                kind="badge"
+                title={current.name}
+                subtitle={current.description}
+                message={`¡Gané la insignia "${current.name}" en ArmaRedes! 🏆`}
+              />
+            )}
           </div>
         </motion.div>
       )}
