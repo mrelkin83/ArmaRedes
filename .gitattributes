@@ -1,0 +1,6 @@
+# Los scripts y configs que se ejecutan en el VPS Linux deben tener LF.
+*.sh text eol=lf
+*.conf text eol=lf
+*.template text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
