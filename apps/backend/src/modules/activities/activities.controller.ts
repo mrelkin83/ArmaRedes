@@ -28,14 +28,22 @@ import {
   UploadEvidenceDto,
 } from './dto';
 import { OptionalIntPipe } from '@/common/pipes/optional-int.pipe';
-// import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-// import { RolesGuard } from '../auth/guards/roles.guard';
-// import { Roles } from '../auth/decorators/roles.decorator';
-// import { Role } from '@prisma/client';
+import { Roles } from '@/common/decorators/roles.decorator';
+import { ROLES } from '@/shared/constants/permissions';
+
+/** Roles que pueden aprobar/rechazar (el RolesGuard global aplica @Roles). */
+const APPROVER_ROLES = [
+  ROLES.CAMPAIGN_ADMIN,
+  ROLES.COMANDO_CENTRAL,
+  ROLES.LIDER_NODO,
+  ROLES.COORDINADOR,
+];
+
+const actorOf = (req: any) => ({ userId: req.user.userId, role: req.user.role });
 
 @ApiTags('Activities')
 @ApiBearerAuth()
-// @UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(TenantGuard)
 @Controller('campaigns/:campaignId/activities')
 export class ActivitiesController {
   constructor(
@@ -67,35 +75,38 @@ export class ActivitiesController {
   @Get()
   @ApiOperation({ summary: 'Listar actividades con filtros' })
   @ApiResponse({ status: 200, description: 'Lista de actividades' })
-  findAll(@Query() filters: ActivityFiltersDto) {
-    return this.activitiesService.findAll(filters);
+  findAll(@Request() req: any, @Query() filters: ActivityFiltersDto) {
+    return this.activitiesService.findAll(actorOf(req), filters);
   }
 
   @Get('stats')
   @ApiOperation({ summary: 'Obtener estadísticas de actividades' })
   @ApiResponse({ status: 200, description: 'Estadísticas de actividades' })
-  getStats(@Query('userId') userId?: string, @Query('territoryId') territoryId?: string) {
-    return this.activitiesService.getStats(userId, territoryId);
+  getStats(
+    @Request() req: any,
+    @Query('userId') userId?: string,
+    @Query('territoryId') territoryId?: string
+  ) {
+    return this.activitiesService.getStats(actorOf(req), userId, territoryId);
   }
 
   @Get('pending-approvals')
   @ApiOperation({ summary: 'Obtener actividades pendientes de aprobación' })
   @ApiResponse({ status: 200, description: 'Actividades pendientes' })
-  // @Roles(Role.COORDINADOR, Role.LIDER_NODO, Role.COMANDO_CENTRAL, Role.CAMPAIGN_ADMIN)
+  @Roles(...APPROVER_ROLES)
   getPendingApprovals(
     @Request() req: any,
     @Query('limit', new OptionalIntPipe({ min: 1, max: 200 })) limit?: number
   ) {
-    const approverId = req.user.userId;
-    return this.activitiesService.getPendingApprovals(approverId, limit);
+    return this.activitiesService.getPendingApprovals(actorOf(req), limit);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Obtener una actividad por ID' })
   @ApiResponse({ status: 200, description: 'Actividad encontrada' })
   @ApiResponse({ status: 404, description: 'Actividad no encontrada' })
-  findOne(@Param('id') id: string) {
-    return this.activitiesService.findOne(id);
+  findOne(@Request() req: any, @Param('id') id: string) {
+    return this.activitiesService.findOne(actorOf(req), id);
   }
 
   @Patch(':id')
@@ -108,8 +119,7 @@ export class ActivitiesController {
     @Param('id') id: string,
     @Body() updateActivityDto: UpdateActivityDto
   ) {
-    const userId = req.user.userId;
-    return this.activitiesService.update(id, userId, updateActivityDto);
+    return this.activitiesService.update(id, actorOf(req), updateActivityDto);
   }
 
   @Post(':id/approve')
@@ -117,21 +127,19 @@ export class ActivitiesController {
   @ApiResponse({ status: 200, description: 'Actividad procesada' })
   @ApiResponse({ status: 400, description: 'Datos inválidos' })
   @ApiResponse({ status: 404, description: 'Actividad no encontrada' })
-  // @Roles(Role.COORDINADOR, Role.LIDER_NODO, Role.COMANDO_CENTRAL, Role.CAMPAIGN_ADMIN)
+  @Roles(...APPROVER_ROLES)
   approveOrReject(
     @Request() req: any,
     @Param('campaignId') campaignId: string,
     @Param('id') id: string,
     @Body() approveActivityDto: ApproveActivityDto
   ) {
-    const approverId = req.user.userId;
-    return this.activitiesService.approveOrReject(id, approverId, campaignId, approveActivityDto);
+    return this.activitiesService.approveOrReject(id, actorOf(req), campaignId, approveActivityDto);
   }
 
   // ============ EVIDENCIAS ============
 
   @Post(':id/evidence')
-  @UseGuards(TenantGuard)
   @ApiOperation({ summary: 'Subir una evidencia (foto + geolocalización) a una actividad' })
   @ApiConsumes('multipart/form-data')
   @ApiResponse({ status: 201, description: 'Evidencia almacenada' })
@@ -153,7 +161,6 @@ export class ActivitiesController {
   }
 
   @Get(':id/evidence')
-  @UseGuards(TenantGuard)
   @ApiOperation({ summary: 'Listar evidencias de una actividad (dueño o aprobadores)' })
   listEvidence(
     @Request() req: any,
@@ -167,7 +174,6 @@ export class ActivitiesController {
   }
 
   @Get(':id/evidence/:evidenceId/file')
-  @UseGuards(TenantGuard)
   @ApiOperation({ summary: 'Descargar el archivo de una evidencia (autenticado)' })
   async downloadEvidence(
     @Request() req: any,
@@ -193,7 +199,6 @@ export class ActivitiesController {
   @ApiResponse({ status: 403, description: 'Sin permisos para eliminar' })
   @ApiResponse({ status: 404, description: 'Actividad no encontrada' })
   remove(@Request() req: any, @Param('id') id: string) {
-    const userId = req.user.userId;
-    return this.activitiesService.remove(id, userId);
+    return this.activitiesService.remove(id, actorOf(req));
   }
 }

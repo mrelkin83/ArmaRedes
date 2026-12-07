@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { ActivityStatus, EvidenceType } from '@prisma/client';
 import { PrismaService } from '../../database/prisma/prisma.service';
-import { ROLES } from '../../shared/constants/permissions';
+import { ActivityAccessService } from './activity-access.service';
 import { EvidenceStorageService } from './evidence-storage.service';
 import { UploadEvidenceDto } from './dto';
 
@@ -26,15 +26,6 @@ export const EVIDENCE_ALLOWED_MIME: Record<string, string> = {
   'image/png': '.png',
   'image/webp': '.webp',
 };
-
-/** Roles que pueden ver las evidencias de actividades ajenas (aprobadores). */
-const APPROVER_ROLES: string[] = [
-  ROLES.SUPER_ADMIN,
-  ROLES.CAMPAIGN_ADMIN,
-  ROLES.COMANDO_CENTRAL,
-  ROLES.LIDER_NODO,
-  ROLES.COORDINADOR,
-];
 
 export interface EvidenceActor {
   userId: string;
@@ -68,7 +59,8 @@ export class ActivityEvidenceService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly storage: EvidenceStorageService
+    private readonly storage: EvidenceStorageService,
+    private readonly access: ActivityAccessService
   ) {}
 
   /** Valida tipo, tamaño y firma real del archivo. */
@@ -196,7 +188,7 @@ export class ActivityEvidenceService {
     if (!activity) {
       throw new NotFoundException('Actividad no encontrada');
     }
-    if (activity.userId !== actor.userId && !APPROVER_ROLES.includes(actor.role)) {
+    if (!(await this.access.canView(actor, activity))) {
       throw new ForbiddenException('No tienes permiso para ver estas evidencias');
     }
   }

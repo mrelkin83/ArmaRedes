@@ -80,6 +80,8 @@ function ActivityCard({
   const isPending = activity.status === ActivityStatus.PENDING || activity.status === ActivityStatus.IN_REVIEW;
   const canModify = isPending;
   const { user } = useAuthStore();
+  // Nadie aprueba/rechaza su propia actividad (el backend también lo bloquea)
+  const isOwn = !!user && (activity.userId === user.id || activity.user?.id === user.id);
   const [showEvidence, setShowEvidence] = useState(false);
   const evidenceCount = activity._count?.evidences ?? 0;
   const hasEvidenceUI = evidenceCount > 0 || !!activity.activityType?.requiresEvidence;
@@ -193,7 +195,7 @@ function ActivityCard({
 
         {/* Actions */}
         <div className="flex gap-2">
-          {onApprove && isPending && (
+          {onApprove && isPending && !isOwn && (
             <button
               onClick={() => onApprove(activity.id)}
               className="rounded-lg p-2 text-green-600 hover:bg-green-50"
@@ -202,7 +204,7 @@ function ActivityCard({
               <CheckCircle className="h-5 w-5" />
             </button>
           )}
-          {onReject && isPending && (
+          {onReject && isPending && !isOwn && (
             <button
               onClick={() => onReject(activity.id)}
               className="rounded-lg p-2 text-red-600 hover:bg-red-50"

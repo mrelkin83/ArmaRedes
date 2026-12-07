@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { ActivityEvidenceService, EVIDENCE_MAX_SIZE_BYTES } from './activity-evidence.service';
 import { ActivitiesService } from './activities.service';
+import { ActivityAccessService } from './activity-access.service';
 
 // Firma JPEG mínima válida (magic bytes) seguida de contenido arbitrario.
 const jpeg = (extra = 'a') =>
@@ -20,6 +21,7 @@ const makeFile = (overrides: Partial<{ buffer: Buffer; mimetype: string; size: n
 describe('ActivityEvidenceService', () => {
   const prisma = {
     activity: { findUnique: jest.fn() },
+    userHierarchyClosure: { findFirst: jest.fn() },
     activityEvidence: {
       count: jest.fn(),
       findFirst: jest.fn(),
@@ -33,7 +35,11 @@ describe('ActivityEvidenceService', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    service = new ActivityEvidenceService(prisma as any, storage as any);
+    service = new ActivityEvidenceService(
+      prisma as any,
+      storage as any,
+      new ActivityAccessService(prisma as any)
+    );
     prisma.activity.findUnique.mockResolvedValue({ id: 'a1', userId: 'u1', status: 'PENDING' });
     prisma.activityEvidence.count.mockResolvedValue(0);
     prisma.activityEvidence.findFirst.mockResolvedValue(null);
@@ -126,6 +132,7 @@ describe('ActivitiesService.approveOrReject con evidencia', () => {
   const prisma = {
     activity: { findUnique: jest.fn(), update: jest.fn() },
     activityEvidence: { count: jest.fn() },
+    userHierarchyClosure: { findFirst: jest.fn() },
   };
   const notifications = { create: jest.fn() };
   const progression = { onPointsAwarded: jest.fn() };
@@ -133,7 +140,12 @@ describe('ActivitiesService.approveOrReject con evidencia', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    service = new ActivitiesService(prisma as any, notifications as any, progression as any);
+    service = new ActivitiesService(
+      prisma as any,
+      notifications as any,
+      progression as any,
+      new ActivityAccessService(prisma as any)
+    );
     prisma.activity.findUnique.mockResolvedValue({
       id: 'a1',
       userId: 'u1',
@@ -147,7 +159,9 @@ describe('ActivitiesService.approveOrReject con evidencia', () => {
   it('falla con 400 si el tipo requiere evidencia y no hay ninguna', async () => {
     prisma.activityEvidence.count.mockResolvedValue(0);
     await expect(
-      service.approveOrReject('a1', 'boss', 'c1', { action: 'APPROVE' } as any)
+      service.approveOrReject('a1', { userId: 'boss', role: 'CAMPAIGN_ADMIN' }, 'c1', {
+        action: 'APPROVE',
+      } as any)
     ).rejects.toThrow('La actividad requiere evidencia');
     expect(prisma.activity.update).not.toHaveBeenCalled();
   });

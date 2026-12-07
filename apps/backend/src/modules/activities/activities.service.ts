@@ -17,6 +17,7 @@ import { ActivityStatus } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationChannel } from '../notifications/dto/create-notification.dto';
 import { ProgressionService } from '../gamification/services/progression.service';
+import { ActivityAccessService, ActivityActor } from './activity-access.service';
 
 @Injectable()
 export class ActivitiesService {
@@ -25,7 +26,8 @@ export class ActivitiesService {
   constructor(
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
-    private progressionService: ProgressionService
+    private progressionService: ProgressionService,
+    private access: ActivityAccessService
   ) {}
 
   /**
@@ -112,7 +114,7 @@ export class ActivitiesService {
   /**
    * Listar actividades con filtros y paginación
    */
-  async findAll(filters: ActivityFiltersDto) {
+  async findAll(actor: ActivityActor, filters: ActivityFiltersDto) {
     const {
       page = 1,
       limit = 20,
@@ -127,8 +129,8 @@ export class ActivitiesService {
 
     const skip = (page - 1) * limit;
 
-    // Construir condiciones where
-    const where: any = {};
+    // Construir condiciones where (siempre acotadas al alcance del actor)
+    const where: any = { AND: [this.access.visibleWhere(actor)] };
 
     if (status) {
       where.status = status;
@@ -157,10 +159,12 @@ export class ActivitiesService {
     }
 
     if (search) {
-      where.OR = [
-        { title: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
-      ];
+      where.AND.push({
+        OR: [
+          { title: { contains: search, mode: 'insensitive' } },
+          { description: { contains: search, mode: 'insensitive' } },
+        ],
+      });
     }
 
     // Ejecutar consulta con paginación
@@ -207,7 +211,7 @@ export class ActivitiesService {
   /**
    * Obtener una actividad por ID
    */
-  async findOne(id: string) {
+  async findOne(actor: ActivityActor, id: string) {
     const activity = await this.prisma.activity.findUnique({
       where: { id },
       include: {
@@ -239,13 +243,18 @@ export class ActivitiesService {
       throw new NotFoundException('Actividad no encontrada');
     }
 
+    // 404 (no 403) para no revelar la existencia de actividades fuera del alcance
+    if (!(await this.access.canView(actor, activity))) {
+      throw new NotFoundException('Actividad no encontrada');
+    }
+
     return activity;
   }
 
   /**
    * Actualizar una actividad (solo si está pendiente)
    */
-  async update(id: string, userId: string, updateActivityDto: UpdateActivityDto) {
+  async update(id: string, actor: ActivityActor, updateActivityDto: UpdateActivityDto) {
     const activity = await this.prisma.activity.findUnique({
       where: { id },
     });
@@ -254,8 +263,8 @@ export class ActivitiesService {
       throw new NotFoundException('Actividad no encontrada');
     }
 
-    // Solo el creador puede editar y solo si está pendiente
-    if (activity.userId !== userId) {
+    // Solo el creador (o administradores) puede editar y solo si está pendiente
+    if (activity.userId !== actor.userId && !this.access.canManageAny(actor.role)) {
       throw new ForbiddenException('No tienes permiso para editar esta actividad');
     }
 
@@ -284,7 +293,7 @@ export class ActivitiesService {
   /**
    * Eliminar una actividad (soft delete)
    */
-  async remove(id: string, userId: string) {
+  async remove(id: string, actor: ActivityActor) {
     const activity = await this.prisma.activity.findUnique({
       where: { id },
     });
@@ -293,8 +302,8 @@ export class ActivitiesService {
       throw new NotFoundException('Actividad no encontrada');
     }
 
-    // Solo el creador puede eliminar y solo si está pendiente o rechazada
-    if (activity.userId !== userId) {
+    // Solo el creador (o administradores) puede eliminar y solo si no está aprobada
+    if (activity.userId !== actor.userId && !this.access.canManageAny(actor.role)) {
       throw new ForbiddenException('No tienes permiso para eliminar esta actividad');
     }
 
@@ -312,7 +321,7 @@ export class ActivitiesService {
    */
   async approveOrReject(
     id: string,
-    approverId: string,
+    approver: ActivityActor,
     campaignId: string,
     approveActivityDto: ApproveActivityDto
   ) {
@@ -328,15 +337,15 @@ export class ActivitiesService {
       throw new NotFoundException('Actividad no encontrada');
     }
 
+    await this.access.assertCanApprove(approver, activity);
+    const approverId = approver.userId;
+
     if (
       activity.status !== ActivityStatus.PENDING &&
       activity.status !== ActivityStatus.IN_REVIEW
     ) {
       throw new BadRequestException('Esta actividad ya fue procesada');
     }
-
-    // TODO: Validar que el aprobador tiene permisos jerárquicos sobre el usuario
-    // Esto requiere el HierarchyService que implementaremos después
 
     const { action, rejectionReason } = approveActivityDto;
 
@@ -463,8 +472,8 @@ export class ActivitiesService {
   /**
    * Obtener estadísticas de actividades
    */
-  async getStats(userId?: string, territoryId?: string) {
-    const where: any = {};
+  async getStats(actor: ActivityActor, userId?: string, territoryId?: string) {
+    const where: any = { AND: [this.access.visibleWhere(actor)] };
     if (userId) where.userId = userId;
     if (territoryId) where.territoryId = territoryId;
 
@@ -523,13 +532,11 @@ export class ActivitiesService {
   /**
    * Obtener actividades pendientes de aprobación
    */
-  async getPendingApprovals(approverId: string, limit: number = 20) {
-    // TODO: Filtrar solo actividades de subordinados del aprobador
-    // Requiere HierarchyService
-
+  async getPendingApprovals(approver: ActivityActor, limit: number = 20) {
     return this.prisma.activity.findMany({
       where: {
         status: ActivityStatus.PENDING,
+        ...this.access.approvableWhere(approver),
       },
       take: limit,
       orderBy: { createdAt: 'asc' },
