@@ -98,8 +98,8 @@ export default function ActividadesPage() {
           : 'Actividad rechazada';
       toast.success(message);
     },
-    onError: () => {
-      toast.error('Error al procesar la actividad');
+    onError: (error: any) => {
+      toast.error(error.response?.data?.message || 'Error al procesar la actividad');
     },
   });
 

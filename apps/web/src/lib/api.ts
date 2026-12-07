@@ -296,6 +296,46 @@ export const activitiesApi = {
     });
     return data;
   },
+
+  // ---- Evidencias (foto + geolocalización) ----
+
+  uploadEvidence: async (
+    campaignId: string,
+    activityId: string,
+    file: Blob,
+    meta: { latitude?: number; longitude?: number; accuracy?: number; capturedAt?: string },
+    onProgress?: (percent: number) => void,
+  ) => {
+    const form = new FormData();
+    form.append('file', file, 'evidencia.jpg');
+    if (meta.latitude !== undefined) form.append('latitude', String(meta.latitude));
+    if (meta.longitude !== undefined) form.append('longitude', String(meta.longitude));
+    if (meta.accuracy !== undefined) form.append('accuracy', String(meta.accuracy));
+    if (meta.capturedAt) form.append('capturedAt', meta.capturedAt);
+
+    const { data } = await api.post(
+      `/campaigns/${campaignId}/activities/${activityId}/evidence`,
+      form,
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (e) => {
+          if (onProgress && e.total) onProgress(Math.round((e.loaded * 100) / e.total));
+        },
+      },
+    );
+    return data;
+  },
+
+  listEvidence: async (campaignId: string, activityId: string) => {
+    const { data } = await api.get(`/campaigns/${campaignId}/activities/${activityId}/evidence`);
+    return data;
+  },
+
+  /** Descarga autenticada del archivo (Bearer vía interceptor) como Blob. */
+  getEvidenceBlob: async (url: string) => {
+    const { data } = await api.get<Blob>(url, { responseType: 'blob' });
+    return data;
+  },
 };
 
 // Gamification API

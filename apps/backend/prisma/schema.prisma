@@ -260,8 +260,8 @@ model User {
   missions           UserMission[]
 
   // Invitaciones genealógicas
-  invitationsSent      Invitation[] @relation("Inviter")
-  invitationsAccepted  Invitation[] @relation("AcceptedInvitation")
+  invitationsSent     Invitation[] @relation("Inviter")
+  invitationsAccepted Invitation[] @relation("AcceptedInvitation")
 
   @@index([recruitedBy])
   @@index([role])
@@ -293,7 +293,7 @@ model Permission {
   id          String             @id @default(cuid())
   code        String             @unique // e.g., "users.create"
   category    PermissionCategory
-  name        String             // e.g., "Crear Usuarios"
+  name        String // e.g., "Crear Usuarios"
   description String?
   isActive    Boolean            @default(true)
   createdAt   DateTime           @default(now())
@@ -329,9 +329,9 @@ model UserPermission {
   user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   permissionId String
   permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
-  granted      Boolean    // true = grant, false = deny
-  grantedBy    String?    // User who granted this permission
-  reason       String?    // Reason for permission change
+  granted      Boolean // true = grant, false = deny
+  grantedBy    String? // User who granted this permission
+  reason       String? // Reason for permission change
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
@@ -342,16 +342,16 @@ model UserPermission {
 
 // Audit log for permission changes
 model PermissionAuditLog {
-  id           String   @id @default(cuid())
-  userId       String   // User whose permission changed
-  permissionId String
-  action       String   // GRANTED, DENIED, REMOVED
+  id            String   @id @default(cuid())
+  userId        String // User whose permission changed
+  permissionId  String
+  action        String // GRANTED, DENIED, REMOVED
   previousValue Boolean?
   newValue      Boolean?
-  changedBy    String   // User who made the change
-  reason       String?
-  metadata     Json?
-  createdAt    DateTime @default(now())
+  changedBy     String // User who made the change
+  reason        String?
+  metadata      Json?
+  createdAt     DateTime @default(now())
 
   @@index([userId])
   @@index([createdAt])
@@ -384,31 +384,31 @@ enum InvitationChannel {
 }
 
 enum InvitationStatus {
-  PENDING     // Creada, no usada
-  ACCEPTED    // Usuario se registró
-  EXPIRED     // Pasó el tiempo límite
-  REVOKED     // Cancelada manualmente
+  PENDING // Creada, no usada
+  ACCEPTED // Usuario se registró
+  EXPIRED // Pasó el tiempo límite
+  REVOKED // Cancelada manualmente
 }
 
 // Invitaciones con tracking genealógico inmutable
 model Invitation {
   id         String            @id @default(cuid())
-  inviterId  String            // Padre genealógico (inmutable)
+  inviterId  String // Padre genealógico (inmutable)
   inviter    User              @relation("Inviter", fields: [inviterId], references: [id], onDelete: Restrict)
   channel    InvitationChannel
   uniqueLink String            @unique // URL única: /join/{token}
-  qrCode     String?           // Data URI del QR
-  message    String?           // Mensaje personalizado
+  qrCode     String? // Data URI del QR
+  message    String? // Mensaje personalizado
   status     InvitationStatus  @default(PENDING)
 
   // Usuario que aceptó (establece relación genealógica)
   acceptedByUserId String?
-  acceptedBy       User?   @relation("AcceptedInvitation", fields: [acceptedByUserId], references: [id])
+  acceptedBy       User?     @relation("AcceptedInvitation", fields: [acceptedByUserId], references: [id])
   acceptedAt       DateTime?
 
   // Metadata
   expiresAt DateTime? // Invitación temporal
-  metadata  Json?     // tracking adicional
+  metadata  Json? // tracking adicional
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 
@@ -503,6 +503,11 @@ model Activity {
   evidence Json? // URLs to photos/videos
   location Json? // { lat, lng, address }
 
+  // Ubicación de registro capturada por el dispositivo (GPS)
+  latitude         Float?
+  longitude        Float?
+  locationAccuracy Float? // metros
+
   // Approval flow
   approvedBy      String?
   approver        User?     @relation("ActivityApprover", fields: [approvedBy], references: [id])
@@ -517,6 +522,7 @@ model Activity {
   updatedAt   DateTime @updatedAt
 
   pointsTransaction PointsTransaction?
+  evidences         ActivityEvidence[]
 
   @@index([userId, status])
   @@index([activityTypeId])
@@ -524,6 +530,42 @@ model Activity {
   @@index([territoryId])
   @@index([status, createdAt])
   @@map("activities")
+}
+
+enum EvidenceType {
+  PHOTO
+  VIDEO
+}
+
+// Evidencia verificable (foto + geolocalización) de una actividad de campo
+model ActivityEvidence {
+  id         String   @id @default(cuid())
+  activityId String
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  campaignId String
+  userId     String
+
+  type       EvidenceType @default(PHOTO)
+  storageKey String // ruta relativa dentro de UPLOADS_DIR
+  mimeType   String
+  sizeBytes  Int
+  sha256     String // hash del archivo para detectar fotos repetidas
+
+  // Geolocalización reportada por el cliente al capturar
+  latitude       Float?
+  longitude      Float?
+  accuracyMeters Float?
+  capturedAt     DateTime?
+
+  // Si el mismo hash ya existía en la campaña en OTRA actividad
+  duplicateOfId String?
+
+  createdAt DateTime @default(now())
+
+  @@index([activityId])
+  @@index([sha256, campaignId])
+  @@map("activity_evidences")
 }
 
 // Points transactions (detailed history)
@@ -708,8 +750,8 @@ model VotingCenter {
   territoryId String?
   territory   Territory? @relation(fields: [territoryId], references: [id])
 
-  totalPosts  Int  @default(0)
-  totalVoters Int  @default(0)
+  totalPosts  Int   @default(0)
+  totalVoters Int   @default(0)
   metadata    Json?
 
   createdAt DateTime @default(now())
@@ -724,9 +766,9 @@ model VotingCenter {
 }
 
 model ElectoralPost {
-  id          String    @id @default(cuid())
+  id          String     @id @default(cuid())
   name        String // "Mesa 001", "Puesto Escuela XX"
-  address     String    @default("")
+  address     String     @default("")
   territoryId String?
   territory   Territory? @relation(fields: [territoryId], references: [id])
   geoLocation Json? // { lat, lng }
@@ -1100,7 +1142,6 @@ model NotificationPreference {
 
   @@map("notification_preferences")
 }
-
 
 // ============================================================================
 // MISSIONS - Misiones diarias y semanales

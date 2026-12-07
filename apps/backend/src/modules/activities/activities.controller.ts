@@ -1,11 +1,31 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, Request } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  Request,
+  Res,
+  StreamableFile,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
+import { TenantGuard } from '@/common/guards/tenant.guard';
+import { ActivityEvidenceService, EVIDENCE_MAX_SIZE_BYTES } from './activity-evidence.service';
 import { ActivitiesService } from './activities.service';
 import {
   CreateActivityDto,
   UpdateActivityDto,
   ApproveActivityDto,
   ActivityFiltersDto,
+  UploadEvidenceDto,
 } from './dto';
 import { OptionalIntPipe } from '@/common/pipes/optional-int.pipe';
 // import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -18,7 +38,10 @@ import { OptionalIntPipe } from '@/common/pipes/optional-int.pipe';
 // @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('campaigns/:campaignId/activities')
 export class ActivitiesController {
-  constructor(private readonly activitiesService: ActivitiesService) {}
+  constructor(
+    private readonly activitiesService: ActivitiesService,
+    private readonly evidenceService: ActivityEvidenceService
+  ) {}
 
   @Post()
   @ApiOperation({ summary: 'Registrar una nueva actividad' })
@@ -103,6 +126,65 @@ export class ActivitiesController {
   ) {
     const approverId = req.user.userId;
     return this.activitiesService.approveOrReject(id, approverId, campaignId, approveActivityDto);
+  }
+
+  // ============ EVIDENCIAS ============
+
+  @Post(':id/evidence')
+  @UseGuards(TenantGuard)
+  @ApiOperation({ summary: 'Subir una evidencia (foto + geolocalización) a una actividad' })
+  @ApiConsumes('multipart/form-data')
+  @ApiResponse({ status: 201, description: 'Evidencia almacenada' })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: EVIDENCE_MAX_SIZE_BYTES } }))
+  uploadEvidence(
+    @Request() req: any,
+    @Param('campaignId') campaignId: string,
+    @Param('id') id: string,
+    @UploadedFile() file: any,
+    @Body() meta: UploadEvidenceDto
+  ) {
+    return this.evidenceService.upload(
+      id,
+      campaignId,
+      { userId: req.user.userId, role: req.user.role },
+      file,
+      meta
+    );
+  }
+
+  @Get(':id/evidence')
+  @UseGuards(TenantGuard)
+  @ApiOperation({ summary: 'Listar evidencias de una actividad (dueño o aprobadores)' })
+  listEvidence(
+    @Request() req: any,
+    @Param('campaignId') campaignId: string,
+    @Param('id') id: string
+  ) {
+    return this.evidenceService.list(id, campaignId, {
+      userId: req.user.userId,
+      role: req.user.role,
+    });
+  }
+
+  @Get(':id/evidence/:evidenceId/file')
+  @UseGuards(TenantGuard)
+  @ApiOperation({ summary: 'Descargar el archivo de una evidencia (autenticado)' })
+  async downloadEvidence(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Param('evidenceId') evidenceId: string,
+    @Res({ passthrough: true }) res: Response
+  ) {
+    const { stream, mimeType } = await this.evidenceService.getFile(id, evidenceId, {
+      userId: req.user.userId,
+      role: req.user.role,
+    });
+    res.set({
+      'Content-Type': mimeType,
+      'Cache-Control': 'private, max-age=300',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    return new StreamableFile(stream);
   }
 
   @Delete(':id')

@@ -53,18 +53,17 @@ export class ActivitiesService {
       throw new NotFoundException('Tipo de actividad no encontrado o inactivo');
     }
 
-    // Validar evidencia si es requerida
-    if (activityType.requiresEvidence && !createActivityDto.evidence) {
-      throw new BadRequestException('Este tipo de actividad requiere evidencia');
-    }
+    // La evidencia (foto + GPS) se sube DESPUÉS de crear la actividad, por el
+    // endpoint POST .../:id/evidence; se exige al aprobar (ver approveOrReject).
 
     // Determinar puntos (usar los del DTO o los del tipo de actividad)
     const points = createActivityDto.points ?? activityType.points;
 
-    // Determinar estado inicial
-    const initialStatus = activityType.requiresApproval
-      ? ActivityStatus.PENDING
-      : ActivityStatus.APPROVED;
+    // Estado inicial: PENDING si requiere aprobación O evidencia. Un tipo que
+    // exige evidencia nunca se auto-aprueba: los puntos (y el pago por trabajo
+    // verificado) solo se otorgan cuando un aprobador revisa la evidencia.
+    const needsReview = activityType.requiresApproval || activityType.requiresEvidence;
+    const initialStatus = needsReview ? ActivityStatus.PENDING : ActivityStatus.APPROVED;
 
     // Crear la actividad
     const activity = await this.prisma.activity.create({
@@ -77,6 +76,9 @@ export class ActivitiesService {
         points,
         evidence: createActivityDto.evidence,
         location: createActivityDto.location,
+        latitude: createActivityDto.latitude,
+        longitude: createActivityDto.longitude,
+        locationAccuracy: createActivityDto.locationAccuracy,
         metadata: createActivityDto.metadata,
         status: initialStatus,
       },
@@ -94,8 +96,8 @@ export class ActivitiesService {
       },
     });
 
-    // Si no requiere aprobación, otorgar puntos inmediatamente
-    if (!activityType.requiresApproval) {
+    // Si no requiere aprobación ni evidencia, otorgar puntos inmediatamente
+    if (!needsReview) {
       await this.awardPoints(activity.id, userId, points, activityType.name);
       await this.notifyProgression(userId, campaignId, {
         amount: points,
@@ -185,6 +187,7 @@ export class ActivitiesService {
               fullName: true,
             },
           },
+          _count: { select: { evidences: true } },
         },
       }),
       this.prisma.activity.count({ where }),
@@ -228,6 +231,7 @@ export class ActivitiesService {
           },
         },
         pointsTransaction: true,
+        _count: { select: { evidences: true } },
       },
     });
 
@@ -337,6 +341,15 @@ export class ActivitiesService {
     const { action, rejectionReason } = approveActivityDto;
 
     if (action === ApprovalAction.APPROVE) {
+      if (activity.activityType.requiresEvidence) {
+        const evidenceCount = await this.prisma.activityEvidence.count({
+          where: { activityId: id },
+        });
+        if (evidenceCount < 1) {
+          throw new BadRequestException('La actividad requiere evidencia');
+        }
+      }
+
       // Aprobar y otorgar puntos
       const updatedActivity = await this.prisma.activity.update({
         where: { id },
@@ -531,6 +544,7 @@ export class ActivitiesService {
           },
         },
         territory: true,
+        _count: { select: { evidences: true } },
       },
     });
   }

@@ -63,3 +63,7 @@ temp/
 # Misc
 .cache/
 .parcel-cache/
+
+# Archivos subidos (evidencias, E-14)
+uploads/
+apps/backend/uploads/

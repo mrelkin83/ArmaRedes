@@ -1,7 +1,10 @@
 'use client';
 
+import { useState } from 'react';
+import { useAuthStore } from '@/store/authStore';
+import { EvidenceGallery } from './EvidenceGallery';
 import { Activity, ActivityStatus } from '@/types/activity';
-import { CheckCircle, XCircle, Clock, Pencil, Trash2, MapPin, Image, Calendar } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Pencil, Trash2, MapPin, Image as ImageIcon, Calendar, ChevronDown, ChevronUp } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -76,6 +79,10 @@ function ActivityCard({
 }: ActivityCardProps) {
   const isPending = activity.status === ActivityStatus.PENDING || activity.status === ActivityStatus.IN_REVIEW;
   const canModify = isPending;
+  const { user } = useAuthStore();
+  const [showEvidence, setShowEvidence] = useState(false);
+  const evidenceCount = activity._count?.evidences ?? 0;
+  const hasEvidenceUI = evidenceCount > 0 || !!activity.activityType?.requiresEvidence;
 
   return (
     <div className="rounded-lg bg-white p-6 shadow transition-shadow hover:shadow-md">
@@ -136,16 +143,40 @@ function ActivityCard({
                 })}
               </span>
             </div>
-            {activity.evidence && Object.keys(activity.evidence).length > 0 && (
+            {evidenceCount > 0 && (
               <div className="flex items-center gap-1">
-                <Image className="h-4 w-4" />
-                <span>Con evidencia</span>
+                <ImageIcon className="h-4 w-4" />
+                <span>
+                  {evidenceCount} {evidenceCount === 1 ? 'foto' : 'fotos'}
+                </span>
               </div>
             )}
             <div className="font-semibold text-blue-600">
               {activity.points} pts
             </div>
           </div>
+
+          {hasEvidenceUI && user?.campaignId && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowEvidence((v) => !v)}
+                className="mt-3 flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline"
+              >
+                {showEvidence ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                {showEvidence ? 'Ocultar evidencia' : 'Ver evidencia'}
+              </button>
+              {showEvidence && (
+                <EvidenceGallery
+                  campaignId={user.campaignId}
+                  activityId={activity.id}
+                  latitude={activity.latitude}
+                  longitude={activity.longitude}
+                  locationAccuracy={activity.locationAccuracy}
+                />
+              )}
+            </>
+          )}
 
           {/* Rejection Reason */}
           {activity.status === ActivityStatus.REJECTED && activity.rejectionReason && (

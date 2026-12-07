@@ -12,8 +12,12 @@ export interface Activity {
     lat: number;
     lng: number;
   };
+  latitude?: number | null;
+  longitude?: number | null;
+  locationAccuracy?: number | null;
   rejectionReason?: string;
   approverId?: string;
+  _count?: { evidences: number };
   completedAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -81,6 +85,26 @@ export interface CreateActivityInput {
     lat: number;
     lng: number;
   };
+  latitude?: number;
+  longitude?: number;
+  locationAccuracy?: number;
+}
+
+export interface ActivityEvidence {
+  id: string;
+  activityId: string;
+  type: 'PHOTO' | 'VIDEO';
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
+  latitude: number | null;
+  longitude: number | null;
+  accuracyMeters: number | null;
+  capturedAt: string | null;
+  duplicateOfId: string | null;
+  createdAt: string;
+  /** Ruta relativa a la API para la descarga autenticada. */
+  url: string;
 }
 
 export interface UpdateActivityInput {
