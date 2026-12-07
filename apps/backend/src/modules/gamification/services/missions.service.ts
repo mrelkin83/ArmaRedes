@@ -16,6 +16,7 @@ export const DAILY_MISSIONS_PER_USER = 3;
 export interface CompletedMission {
   mission: { id: string; title: string };
   bonus: number;
+  period: MissionPeriod;
 }
 
 export interface MissionView {
@@ -137,6 +138,7 @@ export class MissionsService {
         completed.push({
           mission: { id: mission.id, title: mission.title },
           bonus: mission.rewardPoints,
+          period: mission.period,
         });
       } catch (error: any) {
         this.logger.error(

@@ -6,6 +6,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useMissions, useProgress } from '@/hooks/useGamification';
 import { RankHero } from '@/components/engagement/RankHero';
 import { StreakCard } from '@/components/engagement/StreakCard';
+import { LeagueSummaryCard } from '@/components/social/LeagueSummaryCard';
 import { MissionList } from '@/components/engagement/MissionList';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -81,6 +82,7 @@ export default function DashboardPage() {
         <>
           <RankHero progress={progress.data} />
           <StreakCard streak={progress.data.streak} />
+          <LeagueSummaryCard />
         </>
       )}
 

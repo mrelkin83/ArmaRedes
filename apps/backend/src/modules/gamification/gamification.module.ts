@@ -7,10 +7,11 @@ import { BadgesService } from './services/badges.service';
 import { MissionsService } from './services/missions.service';
 import { ProgressionService } from './services/progression.service';
 import { PrismaModule } from '../../database/prisma/prisma.module';
+import { FeedModule } from '../social/feed.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [PrismaModule, NotificationsModule],
+  imports: [PrismaModule, NotificationsModule, FeedModule],
   controllers: [GamificationController],
   providers: [
     GamificationService,

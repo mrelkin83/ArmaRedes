@@ -24,6 +24,7 @@ describe('ProgressionService', () => {
       },
     };
     const gateway = { emitToUser: jest.fn() };
+    const feed = { publish: jest.fn().mockResolvedValue({ id: 'f1' }) };
     const ranks = { updateUserRank: jest.fn().mockResolvedValue(rankResult) };
     const badges = { checkAndAwardBadges: jest.fn().mockResolvedValue([]) };
     const missions = { recordActivity: jest.fn().mockResolvedValue([]) };
@@ -32,10 +33,37 @@ describe('ProgressionService', () => {
       ranks as any,
       badges as any,
       missions as any,
-      gateway as any
+      gateway as any,
+      feed as any
     );
-    return { service, gateway, ranks, badges, missions };
+    return { service, gateway, ranks, badges, missions, feed };
   };
+
+  it('publica RANK_UP en el feed y una misión semanal, pero no la diaria', async () => {
+    const { service, feed, missions } = build({
+      rankChanged: true,
+      previousRank: rank('r1', 1),
+      newRank: rank('r2', 2),
+      isPromotion: true,
+    });
+    missions.recordActivity.mockResolvedValue([
+      { mission: { id: 'm1', title: 'Semanal' }, bonus: 50, period: 'WEEKLY' },
+      { mission: { id: 'm2', title: 'Diaria' }, bonus: 10, period: 'DAILY' },
+    ]);
+
+    await service.onPointsAwarded(userId, 'camp-1', { amount: 20 });
+
+    expect(feed.publish).toHaveBeenCalledWith('camp-1', userId, 'RANK_UP', {
+      rankName: 'Rango 2',
+      rankColor: '#fff',
+    });
+    expect(feed.publish).toHaveBeenCalledWith('camp-1', userId, 'MISSION_COMPLETED', {
+      missionTitle: 'Semanal',
+    });
+    expect(feed.publish).not.toHaveBeenCalledWith('camp-1', userId, 'MISSION_COMPLETED', {
+      missionTitle: 'Diaria',
+    });
+  });
 
   it('emite rank-up cuando cambia el rango', async () => {
     const { service, gateway } = build({

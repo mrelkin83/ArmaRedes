@@ -154,6 +154,7 @@ enum PointsTransactionType {
   REWARD_CLAIMED
   REWARD_REFUND
   MISSION_BONUS
+  LEAGUE_BONUS
 }
 
 enum MissionPeriod {
@@ -258,6 +259,8 @@ model User {
   witnesses          ElectoralWitness[]
   permissions        UserPermission[]
   missions           UserMission[]
+  feedItems          FeedItem[]
+  feedReactions      FeedReaction[]
 
   // Invitaciones genealógicas
   invitationsSent     Invitation[] @relation("Inviter")
@@ -1181,4 +1184,55 @@ model UserMission {
   @@index([userId, periodStart])
   @@index([missionId])
   @@map("user_missions")
+}
+
+// ============================================================================
+// SOCIAL - Feed de comunidad, reacciones y ligas semanales
+// ============================================================================
+
+enum FeedItemType {
+  RANK_UP
+  BADGE_EARNED
+  MISSION_COMPLETED
+  STREAK_MILESTONE
+  LEAGUE_PODIUM
+  ANNOUNCEMENT
+}
+
+enum ReactionType {
+  CLAP
+  FIRE
+  STRONG
+  HEART
+}
+
+model FeedItem {
+  id          String       @id @default(cuid())
+  campaignId  String
+  actorId     String
+  actor       User         @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  type        FeedItemType
+  payload     Json
+  pinnedUntil DateTime?
+  createdAt   DateTime     @default(now())
+
+  reactions FeedReaction[]
+
+  @@index([campaignId, createdAt(sort: Desc)])
+  @@index([actorId])
+  @@map("feed_items")
+}
+
+model FeedReaction {
+  id         String       @id @default(cuid())
+  feedItemId String
+  feedItem   FeedItem     @relation(fields: [feedItemId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type       ReactionType
+  createdAt  DateTime     @default(now())
+
+  @@unique([feedItemId, userId, type])
+  @@index([userId])
+  @@map("feed_reactions")
 }

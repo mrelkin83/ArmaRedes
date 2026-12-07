@@ -4,13 +4,13 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion, useReducedMotion } from 'motion/react';
-import { Home, Target, Plus, Network, MoreHorizontal, Settings, LogOut } from 'lucide-react';
+import { Home, MessagesSquare, Plus, Trophy, MoreHorizontal, Settings, LogOut } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { cn } from '@/lib/utils';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { navigationItems } from './Sidebar';
 
-const MAIN_HREFS = ['/dashboard', '/gamificacion', '/mi-red'];
+const MAIN_HREFS = ['/dashboard', '/comunidad', '/ligas'];
 
 function isActivePath(pathname: string | null, href: string) {
   return pathname === href || !!pathname?.startsWith(href + '/');
@@ -33,9 +33,9 @@ export function BottomNav() {
 
   const tabs = [
     { name: 'Inicio', href: '/dashboard', icon: Home },
-    { name: 'Misiones', href: '/gamificacion', icon: Target },
+    { name: 'Comunidad', href: '/comunidad', icon: MessagesSquare },
   ];
-  const tabsRight = [{ name: 'Mi Red', href: '/mi-red', icon: Network }];
+  const tabsRight = [{ name: 'Ligas', href: '/ligas', icon: Trophy }];
 
   const renderTab = (tab: { name: string; href: string; icon: typeof Home }) => {
     const active = isActivePath(pathname, tab.href);

@@ -338,6 +338,44 @@ export const activitiesApi = {
   },
 };
 
+// Social API (feed de comunidad y ligas)
+export const socialApi = {
+  getFeed: async (
+    campaignId: string,
+    params: { scope: 'network' | 'campaign'; cursor?: string; limit?: number },
+  ) => {
+    const { data } = await api.get(`/campaigns/${campaignId}/social/feed`, { params });
+    return data;
+  },
+
+  toggleReaction: async (campaignId: string, feedItemId: string, type: string) => {
+    const { data } = await api.post(
+      `/campaigns/${campaignId}/social/feed/${feedItemId}/reactions`,
+      { type },
+    );
+    return data;
+  },
+
+  createAnnouncement: async (campaignId: string, body: { text: string; pinHours?: number }) => {
+    const { data } = await api.post(`/campaigns/${campaignId}/social/feed/announcements`, body);
+    return data;
+  },
+
+  deleteItem: async (campaignId: string, feedItemId: string) => {
+    await api.delete(`/campaigns/${campaignId}/social/feed/${feedItemId}`);
+  },
+
+  getMyLeague: async (campaignId: string) => {
+    const { data } = await api.get(`/campaigns/${campaignId}/social/leagues/me`);
+    return data;
+  },
+
+  getTeams: async (campaignId: string) => {
+    const { data } = await api.get(`/campaigns/${campaignId}/social/leagues/teams`);
+    return data;
+  },
+};
+
 // Gamification API
 export const gamificationApi = {
   // Progress & missions (engagement)

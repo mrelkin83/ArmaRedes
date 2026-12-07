@@ -17,6 +17,7 @@ import {
   Map,
   Bell,
   Gift,
+  MessagesSquare,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -36,6 +37,16 @@ export const navigationItems: NavItem[] = [
     name: 'Mi Red',
     href: '/mi-red',
     icon: Network,
+  },
+  {
+    name: 'Comunidad',
+    href: '/comunidad',
+    icon: MessagesSquare,
+  },
+  {
+    name: 'Ligas',
+    href: '/ligas',
+    icon: Trophy,
   },
   {
     name: 'Usuarios',

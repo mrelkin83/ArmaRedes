@@ -3,10 +3,13 @@ import { PrismaService } from '../../../database/prisma/prisma.service';
 import { NotificationsGateway } from '../../notifications/notifications.gateway';
 import { RanksService } from './ranks.service';
 import { BadgesService } from './badges.service';
+import { FeedService } from '../../social/feed.service';
 import { MissionsService } from './missions.service';
 import { computeStreak } from '../utils/streak';
 import { getBogotaDay } from '../utils/bogota-time';
 import { ProgressResponseDto, RankSummaryDto } from '../dto/progress-response.dto';
+
+const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100];
 
 export interface PointsAwardedInfo {
   amount: number;
@@ -28,7 +31,8 @@ export class ProgressionService {
     private ranksService: RanksService,
     private badgesService: BadgesService,
     private missionsService: MissionsService,
-    private gateway: NotificationsGateway
+    private gateway: NotificationsGateway,
+    private feedService: FeedService
   ) {}
 
   async onPointsAwarded(
@@ -47,7 +51,7 @@ export class ProgressionService {
       });
     });
 
-    await this.safe('racha', userId, () => this.updateStreak(userId));
+    await this.safe('racha', userId, () => this.updateStreak(userId, campaignId));
 
     await this.safe('misiones', userId, async () => {
       const completed = await this.missionsService.recordActivity(
@@ -60,6 +64,12 @@ export class ProgressionService {
           mission: item.mission,
           bonus: item.bonus,
         });
+        // Solo las semanales llegan al feed: las diarias lo saturarían
+        if (item.period === 'WEEKLY') {
+          await this.feedService.publish(campaignId, userId, 'MISSION_COMPLETED', {
+            missionTitle: item.mission.title,
+          });
+        }
       }
     });
 
@@ -78,6 +88,10 @@ export class ProgressionService {
               }
             : null,
         });
+        await this.feedService.publish(campaignId, userId, 'RANK_UP', {
+          rankName: name,
+          rankColor: color,
+        });
       }
     });
 
@@ -87,6 +101,10 @@ export class ProgressionService {
         const { id, code, name, description, icon } = userBadge.badge;
         this.gateway.emitToUser(userId, 'gamification:badge', {
           badge: { id, code, name, description, icon: icon ?? undefined },
+        });
+        await this.feedService.publish(campaignId, userId, 'BADGE_EARNED', {
+          badgeName: name,
+          icon: icon ?? null,
         });
       }
     });
@@ -145,7 +163,7 @@ export class ProgressionService {
     };
   }
 
-  private async updateStreak(userId: string): Promise<void> {
+  private async updateStreak(userId: string, campaignId?: string | null): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -180,6 +198,12 @@ export class ProgressionService {
       current: result.current,
       usedFreeze: result.usedFreeze,
     });
+
+    if (STREAK_MILESTONES.includes(result.current)) {
+      await this.feedService.publish(campaignId, userId, 'STREAK_MILESTONE', {
+        days: result.current,
+      });
+    }
   }
 
   private async safe(step: string, userId: string, fn: () => Promise<void>): Promise<void> {
