@@ -1,5 +1,6 @@
 import { IsString, IsNotEmpty, IsOptional, IsInt, Min, IsObject } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 
 export class CreateActivityDto {
   @ApiProperty({
@@ -14,6 +15,9 @@ export class CreateActivityDto {
     description: 'ID del territorio donde se realizó la actividad',
     example: 'clxxx-territory-id',
   })
+  // Los <select> envían "" para "sin territorio": se normaliza a undefined para
+  // no violar la clave foránea activities_territoryId_fkey.
+  @Transform(({ value }) => (value === '' || value === null ? undefined : value))
   @IsString()
   @IsOptional()
   territoryId?: string;

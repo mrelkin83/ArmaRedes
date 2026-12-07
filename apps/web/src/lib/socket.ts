@@ -37,7 +37,8 @@ export function acquireNotificationsSocket(): Socket | null {
       reconnection: true,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
-      reconnectionAttempts: 5,
+      // Sin límite: tras un reinicio o despliegue del backend el cliente debe volver solo.
+      reconnectionAttempts: Infinity,
     });
   }
   refCount += 1;
