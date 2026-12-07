@@ -189,6 +189,16 @@ const withPWA = require('@ducanh2912/next-pwa').default({
   },
 });
 
+/**
+ * Dominios permitidos para next/image, separados por coma en
+ * NEXT_IMAGE_DOMAINS (p. ej. "armaredes.com,cdn.armaredes.com"). Se evalúa en
+ * build. `localhost` se mantiene para desarrollo.
+ */
+const imageHosts = (process.env.NEXT_IMAGE_DOMAINS || 'localhost')
+  .split(',')
+  .map((h) => h.trim())
+  .filter(Boolean);
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -196,15 +206,27 @@ const nextConfig = {
   poweredByHeader: false,
   compress: true,
 
-  // Environment variables
-  env: {
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api',
-    NEXT_PUBLIC_APP_NAME: process.env.NEXT_PUBLIC_APP_NAME || 'ArmaRedes',
+  // Imagen autocontenida (server.js + dependencias mínimas) para el Dockerfile.
+  output: 'standalone',
+
+  // @vercel/og (tarjetas de logro en /api/share/card) carga su fuente desde
+  // disco y el trazado de standalone no la incluye: sin esto la ruta falla en Docker.
+  experimental: {
+    outputFileTracingIncludes: {
+      '/api/share/card': ['./node_modules/next/dist/compiled/@vercel/og/**/*'],
+    },
   },
+
+  // Las variables NEXT_PUBLIC_* se leen directamente del entorno de build
+  // (ARG/ENV en el Dockerfile); no se redefinen aquí para no ocultar un
+  // valor mal configurado con un default incorrecto.
 
   // Image configuration
   images: {
-    domains: ['localhost', 'armaredes.com'],
+    remotePatterns: imageHosts.flatMap((hostname) => [
+      { protocol: 'https', hostname },
+      ...(hostname === 'localhost' ? [{ protocol: 'http', hostname }] : []),
+    ]),
     formats: ['image/avif', 'image/webp'],
   },
 

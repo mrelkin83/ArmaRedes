@@ -12,12 +12,16 @@ import { JwtService } from '@nestjs/jwt';
 
 @WebSocketGateway({
   cors: {
-    origin: [
-      'http://localhost:3000',
-      'http://localhost:3001',
-      'http://localhost:3002',
-      'http://localhost:3003',
-    ],
+    // Se evalúa en cada conexión (no al cargar el módulo) para leer CORS_ORIGIN
+    // ya cargado; lista separada por comas, igual que el CORS HTTP de main.ts.
+    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+      const allowed = (process.env.CORS_ORIGIN || 'http://localhost:3000,http://localhost:3001')
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean);
+      // Sin cabecera Origin (clientes nativos, mismo origen vía nginx) se permite.
+      callback(null, !origin || allowed.includes(origin));
+    },
     credentials: true,
   },
   namespace: '/notifications',

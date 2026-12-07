@@ -1,0 +1,18 @@
+# Contexto = raíz del repo; BuildKit usa este archivo para apps/backend/Dockerfile.
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/uploads
+**/.git
+.git
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+.github
+docs
+infrastructure
+scripts
+apps/web
+.claude

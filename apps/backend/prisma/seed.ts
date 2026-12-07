@@ -74,6 +74,16 @@ async function main() {
   // ============================================================================
 
   const adminEmail = process.env.SEED_ADMIN_EMAIL || 'superadmin@armaredes.com';
+  if (process.env.NODE_ENV === 'production') {
+    // El seed crea datos de demostración y un superadmin: nunca con una
+    // contraseña conocida en producción.
+    if (!process.env.SEED_ADMIN_PASSWORD || process.env.SEED_ADMIN_PASSWORD.length < 12) {
+      throw new Error(
+        'En producción el seed exige SEED_ADMIN_PASSWORD (mínimo 12 caracteres). ' +
+          'Para crear el superadmin use scripts/create-superadmin.js.',
+      );
+    }
+  }
   const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'SuperAdmin123!';
   const hashedPassword = await bcrypt.hash(adminPassword, 10);
 

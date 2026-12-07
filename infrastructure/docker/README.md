@@ -1,3 +1,7 @@
+> **Producción:** el único camino soportado es `docker-compose.prod.yml` vía
+> `scripts/deploy.sh` (ver `docs/DEPLOY.md`). El compose de staging obsoleto está
+> en `infrastructure/legacy/`. Este README describe solo el entorno de desarrollo.
+
 # Docker Infrastructure
 
 This directory contains Docker configurations for the ArmaRedes platform.

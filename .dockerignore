@@ -1,0 +1,17 @@
+# Valores por defecto del contexto raíz (cada app tiene su Dockerfile.dockerignore).
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/uploads
+**/.git
+.git
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+.github
+docs
+infrastructure
+scripts
+.claude

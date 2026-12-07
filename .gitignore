@@ -13,12 +13,13 @@ dist/
 .next/
 out/
 
-# Environment variables
+# Environment variables: NUNCA se versionan (solo los *.example)
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
+!**/.env.example
+!.env.*.example
+!**/.env.*.example
 
 # Logs
 logs/
@@ -67,3 +68,16 @@ temp/
 # Archivos subidos (evidencias, E-14)
 uploads/
 apps/backend/uploads/
+
+# Artefactos PWA generados por @ducanh2912/next-pwa en `next build`
+# (sw-custom.js SÍ es fuente escrita a mano y se versiona)
+apps/web/public/sw.js
+apps/web/public/sw.js.map
+apps/web/public/workbox-*.js
+apps/web/public/workbox-*.js.map
+apps/web/public/swe-worker-*.js
+apps/web/public/fallback-*.js
+
+# Certificados y copias de seguridad locales
+backups/
+infrastructure/docker/certbot/

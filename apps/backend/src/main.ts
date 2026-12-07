@@ -26,6 +26,10 @@ async function bootstrap() {
   const apiPrefix = configService.get<string>('API_PREFIX', 'api');
   const corsOrigin = configService.get<string>('CORS_ORIGIN', 'http://localhost:3001');
 
+  // Detrás de nginx: confiar en X-Forwarded-For (1 salto) para que el throttler
+  // y los logs vean la IP real del cliente y no la del proxy.
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
+
   // Security
   app.use(helmet());
 

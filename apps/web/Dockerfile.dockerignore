@@ -1,0 +1,23 @@
+# Contexto = raíz del repo; BuildKit usa este archivo para apps/web/Dockerfile.
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/uploads
+**/.git
+.git
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+.github
+docs
+infrastructure
+scripts
+apps/backend
+.claude
+apps/web/public/sw.js
+apps/web/public/sw.js.map
+apps/web/public/workbox-*.js
+apps/web/public/swe-worker-*.js
+apps/web/public/fallback-*.js
